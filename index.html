@@ -9,16 +9,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Montenegro" />
   <link rel="manifest" id="pwa_manifest_link" />
-  <title>Montenegro Multimedia — Suite de Gestión Fotográfica (v31)</title>
+  <title>Montenegro Multimedia · Panel del Estudio</title>
+  <script>
+    // Aplica el estilo elegido antes de pintar la página (evita parpadeo).
+    try { document.documentElement.dataset.tema = localStorage.getItem("montenegro_tema") || "estudio"; }
+    catch (e) { document.documentElement.dataset.tema = "estudio"; }
+  </script>
   <!-- Librería html2pdf para descargar el Contrato o Nota directamente en archivo PDF limpio -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <!-- Tipografías del tema "Estudio" -->
+  <!-- Tipografías de los estilos "Estudio" y "Galería" -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <!-- Librerías oficiales de Google Firebase para Sincronización en Tiempo Real (Celular <-> PC) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg-main: #f4f6fb;
@@ -2941,22 +2943,21 @@
       }
     }
   </style>
-  <!-- ================= TEMA "ESTUDIO" (v32) =================
-       Capa visual independiente: solo cambia colores, tipografía y forma de los
-       componentes en pantalla. No toca la lógica ni la impresión (todo va dentro
-       de @media screen). Para volver al estilo anterior basta con borrar este bloque. -->
-  <style id="tema_estudio">
+  <!-- ================= ESTILOS DE LA PÁGINA (v32) =================
+       Tres estilos que se eligen en Ajustes: "estudio" (cálido), "galeria" (blanco y negro)
+       y "clasico" (el diseño azul original). Solo afectan la pantalla (@media screen):
+       la impresión de contratos y notas 10x15 no cambia. -->
+  <style id="temas_v32">
   @media screen {
-    :root {
+    /* ===================== 1. Variables de cada estilo ===================== */
+    html[data-tema="estudio"] {
       --bg-main: #f4efe7;
       --bg-card: #fffdf9;
       --bg-subtle: #f8f3ec;
       --primary: #1f1a15;
-      --primary-soft: #2b241d;
       --accent: #a4532b;
       --accent-strong: #8a4322;
       --accent-light: #f6e6da;
-      --gold: #d6a756;
       --cyan: #d6a756;
       --emerald: #2f7a57;
       --emerald-light: #e1f0e7;
@@ -2968,202 +2969,471 @@
       --purple-light: #ece6f5;
       --text-main: #1f1a15;
       --text-muted: #7a6f63;
+      --text-soft: #4a4037;
       --border: #e7ddd0;
       --border-strong: #d6c9b8;
-      --radius-lg: 18px;
-      --radius-md: 12px;
-      --radius-sm: 9px;
-      --shadow-sm: 0 1px 2px rgba(31, 26, 21, 0.04), 0 4px 14px rgba(31, 26, 21, 0.05);
-      --shadow-md: 0 2px 6px rgba(31, 26, 21, 0.06), 0 14px 34px rgba(31, 26, 21, 0.09);
+      --focus-ring: rgba(164, 83, 43, 0.16);
+      --row-hover: rgba(214, 167, 86, 0.07);
+      --kicker: #a4532b;
       --font-display: 'Fraunces', 'Georgia', serif;
-      --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --display-weight: 600;
+      --page-glow: radial-gradient(1200px 500px at 100% -10%, rgba(214, 167, 86, 0.10), transparent 60%);
+
+      --hdr-bg: #1c1814;
+      --hdr-ink: #f6efe4;
+      --hdr-muted: #a99b89;
+      --hdr-tab: #c9bcab;
+      --hdr-line: rgba(214, 167, 86, 0.22);
+      --hdr-hover: rgba(255, 255, 255, 0.07);
+      --hdr-active-bg: #f6efe4;
+      --hdr-active-ink: #1c1814;
+      --logo-ring: rgba(214, 167, 86, 0.35);
+
+      --hero-bg: radial-gradient(600px 220px at 90% 0%, rgba(214, 167, 86, 0.18), transparent 70%), #1c1814;
+      --hero-ink: #f6efe4;
+      --hero-muted: #b9ab98;
+      --hero-line: rgba(214, 167, 86, 0.22);
+      --hl: #d6a756;
+
+      --nav-bg: rgba(28, 24, 20, 0.97);
+      --nav-ink: #a99b89;
+      --nav-active: #d6a756;
+      --nav-active-bg: rgba(214, 167, 86, 0.12);
     }
 
-    * { font-family: var(--font-body); }
+    html[data-tema="galeria"] {
+      --bg-main: #f6f5f2;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8f7f4;
+      --primary: #141414;
+      --accent: #1a1a1a;
+      --accent-strong: #000000;
+      --accent-light: #efebe3;
+      --cyan: #b08d57;
+      --emerald: #3d6b4f;
+      --emerald-light: #e5efe8;
+      --amber: #b88a2e;
+      --amber-light: #f6eedb;
+      --rose: #a3343a;
+      --rose-light: #f6e3e3;
+      --purple: #5e4b8b;
+      --purple-light: #ebe7f3;
+      --text-main: #141414;
+      --text-muted: #7d786f;
+      --text-soft: #3f3b35;
+      --border: #ebe8e2;
+      --border-strong: #dad5cc;
+      --focus-ring: rgba(20, 20, 20, 0.12);
+      --row-hover: rgba(176, 141, 87, 0.06);
+      --kicker: #8c6a3f;
+      --font-display: 'Playfair Display', 'Georgia', serif;
+      --display-weight: 600;
+      --page-glow: none;
 
-    body {
-      background:
-        radial-gradient(1200px 500px at 100% -10%, rgba(214, 167, 86, 0.10), transparent 60%),
-        var(--bg-main);
-      background-attachment: fixed;
-      color: var(--text-main);
+      --hdr-bg: #ffffff;
+      --hdr-ink: #141414;
+      --hdr-muted: #8a857d;
+      --hdr-tab: #4a4640;
+      --hdr-line: #ebe8e2;
+      --hdr-hover: #f3f1ec;
+      --hdr-active-bg: #141414;
+      --hdr-active-ink: #ffffff;
+      --logo-ring: #ebe8e2;
+
+      --hero-bg: radial-gradient(600px 240px at 92% 0%, rgba(201, 166, 107, 0.22), transparent 70%), #141414;
+      --hero-ink: #ffffff;
+      --hero-muted: #b5afa5;
+      --hero-line: #2a2a2a;
+      --hl: #c9a66b;
+
+      --nav-bg: rgba(255, 255, 255, 0.97);
+      --nav-ink: #8a857d;
+      --nav-active: #141414;
+      --nav-active-bg: #efebe3;
     }
 
-    ::selection { background: var(--accent-light); color: var(--accent-strong); }
+    html[data-tema="clasico"] {
+      --font-display: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      --display-weight: 800;
+      --kicker: #0284c7;
+      --text-soft: #334155;
+      --border-strong: #cbd5e1;
 
-    /* ---------- Encabezado ---------- */
+      --hdr-bg: linear-gradient(160deg, #090d16 0%, #0f172a 60%, #1e293b 100%);
+      --hdr-ink: #ffffff;
+      --hdr-muted: #94a3b8;
+      --hdr-tab: #cbd5e1;
+      --hdr-line: rgba(255, 255, 255, 0.08);
+      --hdr-hover: rgba(255, 255, 255, 0.08);
+      --hdr-active-bg: #00b4d8;
+      --hdr-active-ink: #090d16;
+      --logo-ring: rgba(0, 180, 216, 0.35);
+
+      --hero-bg: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+      --hero-ink: #ffffff;
+      --hero-muted: #d4d4d8;
+      --hero-line: rgba(255, 255, 255, 0.08);
+      --hl: #fbbf24;
+
+      --nav-bg: #0f172a;
+      --nav-ink: #94a3b8;
+      --nav-active: #38bdf8;
+      --nav-active-bg: rgba(56, 189, 248, 0.12);
+    }
+
+    /* ===================== 2. Estructura común (todos los estilos) ===================== */
     header {
-      background: #1c1814;
-      border-bottom: 1px solid rgba(214, 167, 86, 0.22);
-      box-shadow: 0 1px 0 rgba(0,0,0,0.25), 0 10px 30px rgba(28, 24, 20, 0.18);
-      padding: 0.8rem 2rem;
+      background: var(--hdr-bg);
+      border-bottom: 1px solid var(--hdr-line);
     }
 
     .brand img {
-      background: #fffdf9;
+      background: #ffffff;
       border-radius: 12px;
-      box-shadow: 0 0 0 1px rgba(214, 167, 86, 0.35);
+      box-shadow: 0 0 0 1px var(--logo-ring);
     }
 
     .brand-title {
       font-family: var(--font-display);
-      font-weight: 600;
-      font-size: 1.3rem;
+      font-weight: var(--display-weight);
+      font-size: 1.25rem;
       letter-spacing: 0.2px;
       background: none;
-      -webkit-text-fill-color: #f6efe4;
-      color: #f6efe4;
+      color: var(--hdr-ink);
+      -webkit-text-fill-color: var(--hdr-ink);
     }
 
-    .brand-sub { color: #a99b89; font-size: 0.74rem; }
+    .brand-sub { color: var(--hdr-muted); }
 
     .version-badge {
-      font-family: var(--font-body);
-      background: rgba(214, 167, 86, 0.14);
-      border-color: rgba(214, 167, 86, 0.5);
-      color: var(--gold);
-      -webkit-text-fill-color: var(--gold);
+      font-family: 'Inter', system-ui, sans-serif;
+      background: transparent;
+      border: 1px solid var(--hdr-line);
+      color: var(--hdr-muted);
+      -webkit-text-fill-color: var(--hdr-muted);
     }
 
-    .nav-tabs {
-      background: rgba(255, 255, 255, 0.04);
-      border-color: rgba(255, 255, 255, 0.07);
-      border-radius: 14px;
-    }
-
-    .tab-btn { color: #c9bcab; border-radius: 10px; }
-    .tab-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
+    .nav-tabs { background: transparent; border: none; padding: 0; }
+    .nav-grupo { display: none; }
+    .tab-btn { color: var(--hdr-tab); border-radius: 10px; }
+    .tab-btn:hover { color: var(--hdr-ink); background: var(--hdr-hover); }
     .tab-btn.active {
-      background: #f6efe4;
-      color: #1c1814;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+      background: var(--hdr-active-bg);
+      color: var(--hdr-active-ink);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
     }
+    .tab-ico { width: 1.3em; text-align: center; }
 
     .cloud-status-pill {
-      background: rgba(255, 255, 255, 0.05);
-      border-color: rgba(255, 255, 255, 0.14);
-      color: #c9bcab;
+      background: transparent;
+      border-color: var(--hdr-line);
+      color: var(--hdr-tab);
     }
-    .cloud-status-pill:hover { border-color: var(--gold); color: #fff; }
-    .cloud-status-pill.online { background: rgba(47, 122, 87, 0.22); border-color: #4fa57d; color: #a8dcc2; }
-    .cloud-status-pill.syncing { background: rgba(214, 167, 86, 0.16); border-color: var(--gold); color: #f1d9a8; }
+    .cloud-status-pill:hover { border-color: var(--hl); color: var(--hdr-ink); }
 
-    /* ---------- Tarjetas y títulos ---------- */
-    .card {
+    /* --- Encabezado de cada sección: título + explicación + ayuda --- */
+    .seccion-intro {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 0.75rem 1.5rem;
+      margin: 0.25rem 0 1.35rem;
+    }
+    .seccion-intro-texto { flex: 1 1 420px; min-width: 0; }
+    .seccion-kicker {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--kicker);
+      margin-bottom: 0.2rem;
+    }
+    .seccion-titulo {
+      font-family: var(--font-display);
+      font-weight: var(--display-weight);
+      font-size: 1.85rem;
+      line-height: 1.15;
+      letter-spacing: -0.3px;
+      color: var(--text-main);
+      margin-bottom: 0.35rem;
+    }
+    .seccion-desc {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      max-width: 68ch;
+    }
+    .seccion-ayuda {
+      flex: 0 1 auto;
       background: var(--bg-card);
       border: 1px solid var(--border);
-      box-shadow: var(--shadow-sm);
+      border-radius: 12px;
+      font-size: 0.85rem;
+      max-width: 460px;
+    }
+    .seccion-ayuda summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 0.5rem 0.9rem;
+      font-weight: 650;
+      color: var(--text-soft);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .seccion-ayuda summary::-webkit-details-marker { display: none; }
+    .seccion-ayuda summary::before {
+      content: "?";
+      display: inline-grid;
+      place-items: center;
+      width: 1.25rem;
+      height: 1.25rem;
+      border-radius: 50%;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: var(--accent-light);
+      color: var(--accent);
+    }
+    .seccion-ayuda[open] { box-shadow: var(--shadow-md); }
+    .seccion-ayuda ol {
+      padding: 0 1rem 0.85rem 2.2rem;
+      color: var(--text-soft);
+      display: grid;
+      gap: 0.4rem;
+      line-height: 1.45;
     }
 
-    .card h2 {
-      font-family: var(--font-display);
-      font-weight: 600;
-      font-size: 1.12rem;
-      letter-spacing: 0.1px;
-      color: var(--primary);
-      border-bottom-color: var(--border);
+    /* --- Selector de estilo (en Ajustes) --- */
+    .selector-tema {
+      flex-basis: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
     }
-
-    .card h2 > span:not(.badge):not(.btn) { font-family: var(--font-display); }
-
-    .section-subtitle { color: var(--accent); border-top-color: var(--border); }
-
-    /* ---------- Formularios ---------- */
-    label { color: #4a4037; }
-
-    input, select, textarea {
-      background: #fffefb;
-      border-color: var(--border-strong);
-      border-radius: var(--radius-sm);
-    }
-    input:hover, select:hover, textarea:hover { border-color: #c4b39d; }
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(164, 83, 43, 0.14);
-    }
-
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-    /* ---------- Botones ---------- */
-    .btn { border-radius: var(--radius-sm); font-weight: 650; letter-spacing: 0.1px; }
-    .btn:active { transform: translateY(1px); }
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-primary:hover { background: var(--accent-strong); }
-    .btn-success { background: var(--emerald); }
-    .btn-success:hover { background: #256548; }
-    .btn-danger { background: var(--rose); }
-    .btn-danger:hover { background: #962f34; }
-    .btn-warning { background: var(--amber); color: #1f1a15; }
-    .btn-warning:hover { background: #ad7615; }
-    .btn-outline { background: var(--bg-card); border-color: var(--border-strong); color: #4a4037; }
-    .btn-outline:hover { background: var(--bg-subtle); border-color: #bfae97; }
-
-    /* ---------- Tablas ---------- */
-    th {
-      background: var(--bg-subtle);
-      color: #6b5f52;
-      letter-spacing: 0.6px;
-      font-size: 0.7rem;
-    }
-    th, td { border-bottom-color: var(--border); }
-    tbody tr { transition: background 0.12s ease; }
-    tbody tr:hover { background: rgba(214, 167, 86, 0.06); }
-
-    /* ---------- Píldoras / filtros ---------- */
-    .filter-btn, .status-pill, .subtab-btn {
+    .selector-tema-lbl { font-size: 0.82rem; font-weight: 650; color: var(--text-soft); }
+    .tema-opcion {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.85rem 0.45rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
       background: var(--bg-card);
-      border-color: var(--border-strong);
-      color: #4a4037;
+      color: var(--text-soft);
+      font-weight: 650;
+      font-size: 0.84rem;
+      cursor: pointer;
     }
-    .filter-btn.active, .subtab-btn.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #f6efe4;
+    .tema-opcion:hover { border-color: var(--text-muted); }
+    .tema-opcion.activo { border-color: var(--text-main); box-shadow: 0 0 0 1px var(--text-main); color: var(--text-main); }
+    .tema-muestra { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12); }
+    .m-estudio { background: linear-gradient(135deg, #1c1814 0 50%, #a4532b 50% 75%, #d6a756 75%); }
+    .m-galeria { background: linear-gradient(135deg, #141414 0 50%, #ffffff 50% 75%, #c9a66b 75%); }
+    .m-clasico { background: linear-gradient(135deg, #0f172a 0 50%, #00b4d8 50% 75%, #f4f6fb 75%); }
+
+    .aviso-seguridad {
+      background: #fff7e6;
+      border: 1px solid #f1d39a;
+      color: #6b4a0e;
+      border-radius: 10px;
+      padding: 0.6rem 0.8rem;
+      font-size: 0.8rem;
+      margin-bottom: 0.75rem;
     }
 
-    .subview-switcher-bar {
-      background: #1c1814;
-      box-shadow: var(--shadow-sm);
-    }
-    .subview-switch-btn { color: #c9bcab; }
-    .subview-switch-btn.active {
-      background: #f6efe4;
-      color: #1c1814;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-    }
-
-    .search-bar-wrapper input { border-color: var(--border-strong); background: var(--bg-card); }
-
-    details.custom-collapse { border-color: var(--border); background: var(--bg-card); }
-
-    /* ---------- Centro de comando ---------- */
+    /* --- Portada del Inicio --- */
     .crm-command-header {
-      background:
-        radial-gradient(600px 220px at 90% 0%, rgba(214, 167, 86, 0.18), transparent 70%),
-        #1c1814;
-      border-left: none;
-      border: 1px solid rgba(214, 167, 86, 0.22);
+      background: var(--hero-bg);
+      border: 1px solid var(--hero-line);
+      border-left: 1px solid var(--hero-line);
       border-radius: 22px;
-      padding: 1.5rem 1.6rem;
+      padding: 1.6rem 1.7rem;
       box-shadow: var(--shadow-md);
     }
     .crm-command-header h2 {
       font-family: var(--font-display) !important;
-      font-weight: 600 !important;
-      font-size: 1.55rem !important;
-      letter-spacing: -0.2px;
-      color: #f6efe4 !important;
+      font-weight: var(--display-weight) !important;
+      font-size: 1.7rem !important;
+      letter-spacing: -0.3px;
+      color: var(--hero-ink) !important;
+      margin: 0.2rem 0 0.35rem !important;
     }
-    .crm-command-header p { color: #b9ab98 !important; }
-
+    .crm-command-header p { color: var(--hero-muted) !important; font-size: 0.9rem !important; max-width: 60ch; }
     .crm-pill-tag {
       background: transparent;
-      color: var(--gold);
-      border-color: rgba(214, 167, 86, 0.4);
+      color: var(--hl);
+      border-color: var(--hl);
       letter-spacing: 1.4px;
     }
+    .hero-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .hero-acciones .btn { padding: 0.6rem 1rem; font-size: 0.86rem; }
+    .btn-hero-sec {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--hero-ink);
+    }
+    .btn-hero-sec:hover { background: rgba(255, 255, 255, 0.16); }
+    html[data-tema="galeria"] .crm-command-header .btn-primary { background: #ffffff; color: #141414; }
+    html[data-tema="galeria"] .crm-command-header .btn-primary:hover { background: #efebe3; }
 
-    .crm-stat-box {
+    /* --- Menú lateral en computadora --- */
+    @media (min-width: 1100px) {
+      body { padding-left: 252px; }
+      header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 252px;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 1.4rem;
+        padding: 1.4rem 0.9rem 1.1rem;
+        border-bottom: none;
+        border-right: 1px solid var(--hdr-line);
+        box-shadow: none;
+        overflow-y: auto;
+      }
+      .brand { flex-direction: column; align-items: flex-start; gap: 0.7rem; padding: 0 0.4rem; }
+      .brand img { height: 52px; }
+      .brand-title { font-size: 1.12rem; line-height: 1.25; display: block; }
+      .brand-sub { font-size: 0.74rem; margin-top: 0.2rem; }
+      .nav-tabs { flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+      .nav-grupo {
+        display: block;
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: var(--hdr-muted);
+        padding: 0.9rem 0.75rem 0.35rem;
+      }
+      .nav-grupo:first-child { padding-top: 0; }
+      .tab-btn {
+        width: 100%;
+        justify-content: flex-start;
+        gap: 0.6rem;
+        padding: 0.62rem 0.75rem;
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+      .cloud-status-pill {
+        margin-top: auto;
+        white-space: normal;
+        line-height: 1.3;
+        border-radius: 12px;
+        padding: 0.55rem 0.75rem;
+      }
+      main { max-width: 1280px; margin: 2rem auto; padding: 0 2.25rem; }
+      #floating_bell_btn { left: auto; right: 24px; }
+      #notif_drawer_panel { left: auto; right: 24px; }
+      #toast_container { bottom: 92px; }
+    }
+
+    /* --- Celular --- */
+    @media (max-width: 820px) {
+      header { padding: 0.7rem 0.9rem; position: sticky; top: 0; z-index: 100; }
+      header .nav-tabs { display: none; }   /* en celular se usa la barra inferior */
+      .brand-sub { display: none; }
+      .brand img { height: 40px; }
+      .brand-title { font-size: 1.05rem; }
+      .brand-title .version-badge { display: none; }
+      .cloud-status-pill { font-size: 0.7rem; }
+
+      .seccion-titulo { font-size: 1.45rem; }
+      .seccion-desc { font-size: 0.86rem; }
+      .seccion-ayuda { max-width: none; width: 100%; }
+
+      .crm-command-header { padding: 1.2rem 1.1rem; border-radius: 18px; }
+      .crm-command-header h2 { font-size: 1.35rem !important; }
+      .hero-acciones .btn { flex: 1 1 auto; }
+
+      .mobile-bottom-nav {
+        grid-template-columns: repeat(7, 1fr);
+        background: var(--nav-bg);
+        backdrop-filter: blur(10px);
+        border-top: 1px solid var(--hdr-line);
+        padding-bottom: env(safe-area-inset-bottom);
+        height: calc(64px + env(safe-area-inset-bottom));
+      }
+      .mob-nav-item { color: var(--nav-ink); font-size: 0.6rem; }
+      .mob-nav-item.active { color: var(--nav-active); background: var(--nav-active-bg); }
+    }
+
+    /* ===================== 3. Componentes (Estudio y Galería) ===================== */
+    html:not([data-tema="clasico"]) {
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --shadow-sm: 0 1px 2px rgba(20, 16, 12, 0.04), 0 4px 14px rgba(20, 16, 12, 0.05);
+      --shadow-md: 0 2px 6px rgba(20, 16, 12, 0.06), 0 14px 34px rgba(20, 16, 12, 0.09);
+    }
+    html:not([data-tema="clasico"]) body {
+      background: var(--page-glow), var(--bg-main);
+      background-attachment: fixed;
+    }
+    html:not([data-tema="clasico"]) ::selection { background: var(--accent-light); color: var(--accent-strong); }
+
+    html:not([data-tema="clasico"]) .card { background: var(--bg-card); border-color: var(--border); box-shadow: var(--shadow-sm); }
+    html:not([data-tema="clasico"]) .card h2 {
+      font-family: var(--font-display);
+      font-weight: var(--display-weight);
+      font-size: 1.12rem;
+      color: var(--text-main);
+      border-bottom-color: var(--border);
+    }
+    html:not([data-tema="clasico"]) .card h2 > span:not(.badge):not(.btn) { font-family: var(--font-display); }
+    html:not([data-tema="clasico"]) .section-subtitle { color: var(--kicker); border-top-color: var(--border); }
+
+    html:not([data-tema="clasico"]) label { color: var(--text-soft); }
+    html:not([data-tema="clasico"]) input,
+    html:not([data-tema="clasico"]) select,
+    html:not([data-tema="clasico"]) textarea { background: var(--bg-card); border-color: var(--border-strong); }
+    html:not([data-tema="clasico"]) input:focus,
+    html:not([data-tema="clasico"]) select:focus,
+    html:not([data-tema="clasico"]) textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    html:not([data-tema="clasico"]) .btn { font-weight: 650; }
+    .btn:active { transform: translateY(1px); }
+    html:not([data-tema="clasico"]) .btn-primary { background: var(--accent); color: #fff; }
+    html:not([data-tema="clasico"]) .btn-primary:hover { background: var(--accent-strong); }
+    html:not([data-tema="clasico"]) .btn-success { background: var(--emerald); }
+    html:not([data-tema="clasico"]) .btn-success:hover { filter: brightness(0.9); }
+    html:not([data-tema="clasico"]) .btn-danger { background: var(--rose); }
+    html:not([data-tema="clasico"]) .btn-danger:hover { filter: brightness(0.9); }
+    html:not([data-tema="clasico"]) .btn-warning { background: var(--amber); color: #1f1a15; }
+    html:not([data-tema="clasico"]) .btn-warning:hover { filter: brightness(0.92); }
+    html:not([data-tema="clasico"]) .btn-outline { background: var(--bg-card); border-color: var(--border-strong); color: var(--text-soft); }
+    html:not([data-tema="clasico"]) .btn-outline:hover { background: var(--bg-subtle); border-color: var(--text-muted); }
+
+    html:not([data-tema="clasico"]) th { background: var(--bg-subtle); color: var(--text-muted); letter-spacing: 0.6px; font-size: 0.7rem; }
+    html:not([data-tema="clasico"]) th,
+    html:not([data-tema="clasico"]) td { border-bottom-color: var(--border); }
+    html:not([data-tema="clasico"]) tbody tr:hover { background: var(--row-hover); }
+
+    html:not([data-tema="clasico"]) .filter-btn,
+    html:not([data-tema="clasico"]) .status-pill,
+    html:not([data-tema="clasico"]) .subtab-btn { background: var(--bg-card); border-color: var(--border-strong); color: var(--text-soft); }
+    html:not([data-tema="clasico"]) .filter-btn.active,
+    html:not([data-tema="clasico"]) .subtab-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    html:not([data-tema="clasico"]) .subview-switcher-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+    html:not([data-tema="clasico"]) .subview-switch-btn { color: var(--text-muted); }
+    html:not([data-tema="clasico"]) .subview-switch-btn:hover { color: var(--text-main); background: var(--bg-subtle); }
+    html:not([data-tema="clasico"]) .subview-switch-btn.active { background: var(--primary); color: #fff; box-shadow: none; }
+
+    html:not([data-tema="clasico"]) .search-bar-wrapper input { border-color: var(--border-strong); background: var(--bg-card); }
+    html:not([data-tema="clasico"]) details.custom-collapse { border-color: var(--border); background: var(--bg-card); }
+
+    html:not([data-tema="clasico"]) .crm-stat-box {
       background: var(--bg-card);
       border-color: var(--border);
       border-radius: 18px;
@@ -3173,88 +3443,56 @@
       position: relative;
       overflow: hidden;
     }
-    .crm-stat-box::after {
+    html:not([data-tema="clasico"]) .crm-stat-box::after {
       content: "";
       position: absolute;
       left: 0; right: 0; bottom: 0;
       height: 3px;
-      background: linear-gradient(90deg, var(--gold), var(--accent));
-      opacity: 0.55;
+      background: linear-gradient(90deg, var(--hl), var(--accent));
+      opacity: 0.5;
     }
-    .crm-stat-box:hover { box-shadow: var(--shadow-md); }
-    .crm-stat-num { font-family: var(--font-display); font-weight: 600; font-size: 2.2rem; }
-    #cmd_stat_nuevas { color: #36557a !important; }
-    .crm-stat-lbl { color: var(--text-muted); letter-spacing: 1px; font-size: 0.68rem; }
+    html:not([data-tema="clasico"]) .crm-stat-box:hover { box-shadow: var(--shadow-md); }
+    html:not([data-tema="clasico"]) .crm-stat-num { font-family: var(--font-display); font-weight: var(--display-weight); font-size: 2.2rem; }
+    html:not([data-tema="clasico"]) .crm-stat-lbl { color: var(--text-muted); letter-spacing: 1px; font-size: 0.68rem; }
+    html:not([data-tema="clasico"]) #cmd_stat_nuevas { color: #36557a !important; }
 
-    .prod-stage-card {
-      background: var(--bg-card);
-      border-color: var(--border);
-      box-shadow: var(--shadow-sm);
+    html:not([data-tema="clasico"]) .prod-stage-card { background: var(--bg-card); border-color: var(--border); box-shadow: var(--shadow-sm); }
+    html:not([data-tema="clasico"]) .prod-stage-num { font-family: var(--font-display); font-weight: var(--display-weight); }
+
+    html:not([data-tema="clasico"]) .mini-cal-day { border-radius: 12px; }
+    html:not([data-tema="clasico"]) .mini-cal-day:hover { background: var(--bg-subtle); }
+    html:not([data-tema="clasico"]) .mini-cal-day.today { border-color: var(--primary); }
+    html:not([data-tema="clasico"]) .mini-cal-day.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
+    html:not([data-tema="clasico"]) .mini-cal-day.has-evento { background: var(--accent-light); color: var(--accent-strong); border-color: var(--border-strong); }
+    html:not([data-tema="clasico"]) .mini-cal-title { font-family: var(--font-display); font-weight: var(--display-weight); }
+
+    html:not([data-tema="clasico"]) .toast-msg { background: rgba(20, 18, 16, 0.96); border-left-color: var(--hl); border-radius: 14px; }
+    html:not([data-tema="clasico"]) #floating_bell_btn { background: var(--primary); border-color: var(--hl); }
+    html:not([data-tema="clasico"]) #notif_drawer_panel { background: var(--bg-card); border-color: var(--border-strong); }
+    html:not([data-tema="clasico"]) .badge-ok { background: var(--emerald-light); color: #1f5a3f; }
+    html:not([data-tema="clasico"]) .badge-warn { background: var(--amber-light); color: #7a520c; }
+
+    html[data-tema="estudio"] .cloud-status-pill.online { background: rgba(47, 122, 87, 0.22); border-color: #4fa57d; color: #a8dcc2; }
+    html[data-tema="estudio"] .cloud-status-pill.syncing { background: rgba(214, 167, 86, 0.16); border-color: var(--hl); color: #f1d9a8; }
+    html[data-tema="galeria"] .cloud-status-pill.online { background: #e8f1ec; border-color: #9cc5ad; color: #2c5a40; }
+    html[data-tema="galeria"] .cloud-status-pill.syncing { background: #f6eedb; border-color: #d9bf86; color: #6b4f16; }
+
+    /* Tarjetas que tenían bordes de colores fuertes escritos a mano: en estos estilos se ven sobrias */
+    html:not([data-tema="clasico"]) .card[style*="border: 2px solid"] {
+      border: 1px solid var(--border) !important;
+      background: var(--bg-card) !important;
     }
-    .prod-stage-num { font-family: var(--font-display); font-weight: 600; }
+    html:not([data-tema="clasico"]) .profiles-banner-box { border-color: var(--border) !important; background: var(--bg-card) !important; }
 
-    /* ---------- Calendario ---------- */
-    .mini-cal-day { border-radius: 12px; }
-    .mini-cal-day:hover { background: var(--bg-subtle); }
-    .mini-cal-day.today { border-color: var(--primary); }
-    .mini-cal-day.selected {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(164, 83, 43, 0.2);
-    }
-    .mini-cal-day.has-evento {
-      background: var(--accent-light);
-      color: var(--accent-strong);
-      border-color: #e5bfa6;
-    }
-    .mini-cal-title { font-family: var(--font-display); font-weight: 600; }
-
-    /* ---------- Avisos, campana y navegación móvil ---------- */
-    .toast-msg {
-      background: rgba(28, 24, 20, 0.96);
-      border-left-color: var(--gold);
-      border-radius: 14px;
-    }
-
-    #floating_bell_btn {
-      background: #1c1814;
-      border-color: rgba(214, 167, 86, 0.45);
-    }
-
-    #notif_drawer_panel {
-      background: var(--bg-card);
-      border-color: var(--border-strong);
-    }
-
-    .badge-ok { background: var(--emerald-light); color: #1f5a3f; }
-    .badge-warn { background: var(--amber-light); color: #7a520c; }
-
+    /* Campana a la derecha en celular para no tapar el contenido */
     @media (max-width: 820px) {
-      header { padding: 0.7rem 0.9rem; }
-      /* En celular ya existe la barra inferior: ocultamos la fila de pestañas
-         de arriba para que el encabezado no ocupe media pantalla. */
-      header .nav-tabs { display: none; }
-      .brand-sub { display: none; }
-      .brand-title .version-badge { display: none; }
-      .brand img { height: 40px; }
-      .brand-title { font-size: 1.1rem; }
-      .cloud-status-pill { font-size: 0.7rem; }
-
-      .crm-command-header { padding: 1.15rem 1.1rem; border-radius: 18px; }
-      .crm-command-header h2 { font-size: 1.3rem !important; }
-
-      .mobile-bottom-nav {
-        background: rgba(28, 24, 20, 0.97);
-        backdrop-filter: blur(10px);
-        border-top: 1px solid rgba(214, 167, 86, 0.22);
-        padding-bottom: env(safe-area-inset-bottom);
-        height: calc(64px + env(safe-area-inset-bottom));
-      }
-      .mob-nav-item { color: #a99b89; }
-      .mob-nav-item.active { color: var(--gold); background: rgba(214, 167, 86, 0.12); }
+      #floating_bell_btn { left: auto; right: 14px; }
+      #notif_drawer_panel { left: auto; right: 14px; }
+      #toast_container { bottom: 140px; right: 14px; left: 14px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; }
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     }
   }
   </style>
@@ -3269,18 +3507,20 @@
     <div class="brand">
       <img class="logo-montenegro" alt="Montenegro Fotografía y Video" />
       <div>
-        <span class="brand-title">MONTENEGRO MULTIMEDIA <span class="version-badge">v31</span></span>
-        <span class="brand-sub">Gilberto Montenegro Ruiz • Porfirio Díaz #280 • Tel: 7131016388 y 7296990786</span>
+        <span class="brand-title">MONTENEGRO MULTIMEDIA <span class="version-badge">v32</span></span>
+        <span class="brand-sub">Fotografía y video · Panel del estudio</span>
       </div>
     </div>
-    <nav class="nav-tabs">
-      <button type="button" class="tab-btn active" id="nav_btn_comando" onclick="switchTab('comando')">📱 Centro de Comando</button>
-      <button type="button" class="tab-btn" id="nav_btn_contratos" onclick="switchTab('contratos')">📄 Contratos y Agenda</button>
-      <button type="button" class="tab-btn" id="nav_btn_calendario" onclick="switchTab('calendario')">📅 Calendario</button>
-      <button type="button" class="tab-btn" id="nav_btn_maquila" onclick="switchTab('maquila')">🧮 Maquila e Inversión</button>
-      <button type="button" class="tab-btn" id="nav_btn_inventario" onclick="switchTab('inventario')">🎥 Rentas</button>
-      <button type="button" class="tab-btn" id="nav_btn_remisiones" onclick="switchTab('remisiones')">🧾 Notas 10x15</button>
-      <button type="button" class="tab-btn" id="nav_btn_config" onclick="switchTab('config')">☁️ Firebase</button>
+    <nav class="nav-tabs" aria-label="Secciones">
+      <span class="nav-grupo">Día a día</span>
+      <button type="button" class="tab-btn active" id="nav_btn_comando" onclick="switchTab('comando')"><span class="tab-ico">🏠</span> Inicio</button>
+      <button type="button" class="tab-btn" id="nav_btn_contratos" onclick="switchTab('contratos')"><span class="tab-ico">📄</span> Contratos</button>
+      <button type="button" class="tab-btn" id="nav_btn_calendario" onclick="switchTab('calendario')"><span class="tab-ico">📅</span> Calendario</button>
+      <button type="button" class="tab-btn" id="nav_btn_remisiones" onclick="switchTab('remisiones')"><span class="tab-ico">🧾</span> Notas de venta</button>
+      <span class="nav-grupo">Negocio</span>
+      <button type="button" class="tab-btn" id="nav_btn_inventario" onclick="switchTab('inventario')"><span class="tab-ico">🎥</span> Rentas de equipo</button>
+      <button type="button" class="tab-btn" id="nav_btn_maquila" onclick="switchTab('maquila')"><span class="tab-ico">🧮</span> Costos y maquila</button>
+      <button type="button" class="tab-btn" id="nav_btn_config" onclick="switchTab('config')"><span class="tab-ico">⚙️</span> Ajustes</button>
     </nav>
     <div id="cloud_status_badge" class="cloud-status-pill" onclick="switchTab('config')" title="Haz clic para configurar o ver el estado de sincronización con Firebase">
       <span class="cloud-dot"></span>
@@ -3328,24 +3568,18 @@
       <div class="crm-command-header">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.75rem;">
           <div>
-            <span class="crm-pill-tag">CENTRO DE COMANDO OPERATIVO • MONTENEGRO CRM</span>
+            <span class="crm-pill-tag">Inicio · Resumen del estudio</span>
             <h2 style="font-size:1.3rem; font-weight:900; color:#ffffff; margin-bottom:0.2rem; font-family:'Georgia', serif;">
-              Flujo de Post-Producción, Agenda & Liquidaciones
+              Todo tu estudio de un vistazo
             </h2>
             <p style="font-size:0.82rem; color:#d4d4d8;">
-              Supervisión ejecutiva en tiempo real para tus entregas, cobros a cuenta y alertas de eventos próximos.
+              Trabajos en proceso, cobros pendientes y eventos de los próximos días. Toca cualquier tarjeta para ver el detalle.
             </p>
           </div>
-          <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
-            <button type="button" class="btn btn-warning btn-sm" id="btn_activar_notif_push" style="background:#f59e0b; color:#090d16; font-weight:800;" onclick="activarYProbarNotificacionesEvento()">
-              🔔 Activar Avisos de Eventos en mi Celular
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" style="font-weight:800;" onclick="abrirEditorNuevoContrato()">
-              ➕ Nuevo Contrato
-            </button>
-            <button type="button" class="btn btn-success btn-sm" style="font-weight:800;" onclick="irAContratosAnterioresComando()">
-              📂 Pasar Contrato Anterior
-            </button>
+          <div class="hero-acciones">
+            <button type="button" class="btn btn-primary" onclick="abrirEditorNuevoContrato()">➕ Nuevo contrato</button>
+            <button type="button" class="btn btn-hero-sec" onclick="irAContratosAnterioresComando()">📂 Registrar contrato anterior</button>
+            <button type="button" class="btn btn-hero-sec" id="btn_activar_notif_push" onclick="activarYProbarNotificacionesEvento()">🔔 Activar avisos</button>
           </div>
         </div>
       </div>
@@ -3605,13 +3839,31 @@
     <!-- ================= TAB 1: EVENTOS, PAQUETES Y CONTRATOS ================= -->
     <section id="tab-contratos" class="tab-content">
 
+      <!-- Encabezado de sección (v32) -->
+      <div class="seccion-intro no-print">
+        <div class="seccion-intro-texto">
+          <p class="seccion-kicker">Contratos</p>
+          <h1 class="seccion-titulo">Contratos y abonos</h1>
+          <p class="seccion-desc">La lista de todos tus eventos contratados. Desde aquí registras pagos, marcas el avance del material y elaboras contratos nuevos para imprimir.</p>
+        </div>
+        <details class="seccion-ayuda">
+          <summary>¿Cómo se usa?</summary>
+          <ol>
+            <li>Para un cliente nuevo, abre <strong>Nuevo o editar contrato</strong>, llena sus datos y su paquete, y pulsa guardar o imprimir.</li>
+            <li>Si el contrato lo hiciste antes en papel, usa <strong>Registrar contrato anterior</strong> para pasarlo a la lista sin volver a imprimir.</li>
+            <li>En la lista usa los filtros (<em>Sin imprimir</em>, <em>No pagado</em>, <em>En producción</em>…) o el buscador para encontrar a un cliente.</li>
+            <li>Cada vez que el cliente abone, súmalo a su cuenta y actualiza el estado del material hasta marcarlo como <em>Entregado</em>.</li>
+          </ol>
+        </details>
+      </div>
+
       <!-- Selector Limpio de 2 Vistas: 1. Ver Mi Agenda Directo | 2. Elaborar / Editar Contrato Físico -->
       <div class="subview-switcher-bar no-print">
         <button type="button" class="subview-switch-btn active" id="btn_subvista_agenda_ev" onclick="cambiarSubvistaContratos('agenda')">
-          📋 Mi Agenda de Contratos y Abonos
+          📋 Lista de contratos
         </button>
         <button type="button" class="subview-switch-btn" id="btn_subvista_editor_ev" onclick="cambiarSubvistaContratos('editor')">
-          ➕✍️ Elaborar / Editar Contrato (Impresión Física)
+          ✍️ Nuevo o editar contrato
         </button>
       </div>
 
@@ -4020,13 +4272,13 @@
       <!-- Tabla de Eventos y Lista de Pendientes de Material -->
       <div class="card no-print" id="card_agenda_contratos">
         <h2>
-          <span>📅 Agenda y Lista de Pendientes de Contratos (Ordenados por Fecha)</span>
+          <span>Contratos ordenados por fecha</span>
           <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" style="font-weight:800; padding:0.42rem 0.8rem;" onclick="abrirEditorNuevoContrato()">
-              ➕✍️ Elaborar Contrato Nuevo
+              ➕ Nuevo contrato
             </button>
             <button type="button" class="btn btn-success btn-sm" id="btn_toggle_contrato_anterior_agenda" style="font-weight:800; padding:0.42rem 0.8rem;" onclick="toggleMenuContratoAnteriorAgenda()">
-              ➕📂 Pasar Contrato Anterior
+              📂 Registrar contrato anterior
             </button>
             <div style="display:flex; align-items:center; gap:0.35rem; font-size:0.76rem; font-weight:normal;">
               <span>Alerta atraso:</span>
@@ -4161,6 +4413,23 @@
 
     <!-- ================= TAB 2: MINI CALENDARIO VISUAL ================= -->
     <section id="tab-calendario" class="tab-content no-print">
+
+      <!-- Encabezado de sección (v32) -->
+      <div class="seccion-intro no-print">
+        <div class="seccion-intro-texto">
+          <p class="seccion-kicker">Calendario</p>
+          <h1 class="seccion-titulo">Tu agenda del mes</h1>
+          <p class="seccion-desc">Los días marcados tienen algo agendado: eventos, sesiones de fotos o rentas (revisa los colores en la leyenda). Toca un día para ver qué hay.</p>
+        </div>
+        <details class="seccion-ayuda">
+          <summary>¿Cómo se usa?</summary>
+          <ol>
+            <li>Toca el día que te interesa en el calendario.</li>
+            <li>A la derecha verás lo que hay ese día y los botones para <strong>agregar un evento</strong>, <strong>agendar una sesión</strong> o <strong>rentar equipo</strong> en esa fecha.</li>
+            <li>Más abajo aparece la lista de todas tus fechas agendadas, agrupadas por mes.</li>
+          </ol>
+        </details>
+      </div>
       <div class="calendar-layout">
         <!-- Mini Calendario Mensual con días señalados -->
         <div class="mini-cal-card">
@@ -4207,8 +4476,8 @@
             <h2>
               <span>📌 Actividad del Día Seleccionado: <strong id="cal_fecha_seleccionada_lbl" style="color:var(--accent);"></strong></span>
               <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary btn-sm" id="btn_toggle_form_evento_rapido_cal" onclick="toggleMenuEventoRapidoCalendario()">➕ Agregar Evento / Contrato Anterior</button>
-                <button type="button" class="btn btn-success btn-sm" id="btn_toggle_form_sesion_cal" onclick="prepararNuevaSesionEnDiaSeleccionado()">📷 Agendar Sesión / Fecha Independiente</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn_toggle_form_evento_rapido_cal" onclick="toggleMenuEventoRapidoCalendario()">➕ Agregar evento</button>
+                <button type="button" class="btn btn-success btn-sm" id="btn_toggle_form_sesion_cal" onclick="prepararNuevaSesionEnDiaSeleccionado()">📷 Agendar sesión</button>
                 <button type="button" class="btn btn-outline btn-sm" onclick="agendarEnFechaSeleccionada('evento')" title="Ir a la pestaña 1 para elaborar un contrato nuevo">📄 Elaborar Contrato</button>
                 <button type="button" class="btn btn-outline btn-sm" onclick="agendarEnFechaSeleccionada('renta')">🎥 Rentar Equipo</button>
               </div>
@@ -4374,6 +4643,24 @@
     <!-- ================= TAB 3: INVENTARIO Y RENTA DE EQUIPO ================= -->
     <section id="tab-inventario" class="tab-content no-print">
 
+      <!-- Encabezado de sección (v32) -->
+      <div class="seccion-intro no-print">
+        <div class="seccion-intro-texto">
+          <p class="seccion-kicker">Rentas de equipo</p>
+          <h1 class="seccion-titulo">Renta de cámaras, drones y equipo</h1>
+          <p class="seccion-desc">Registra quién se lleva qué equipo y cuándo lo devuelve. El sistema aparta el equipo para que no lo rentes dos veces el mismo día.</p>
+        </div>
+        <details class="seccion-ayuda">
+          <summary>¿Cómo se usa?</summary>
+          <ol>
+            <li>Si es un cliente frecuente, elige su perfil para llenar todo en un clic.</li>
+            <li>Llena la fecha, el cliente y el equipo, y pulsa <strong>Registrar renta</strong>.</li>
+            <li>Con <strong>Pasar a nota 10×15</strong> generas su nota de cobro.</li>
+            <li>En <strong>Mi almacén</strong> indica cuántas piezas tienes de cada equipo.</li>
+          </ol>
+        </details>
+      </div>
+
       <!-- Panel de Perfiles de Clientes Frecuentes de Renta -->
       <div class="profiles-banner-box">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
@@ -4461,8 +4748,8 @@
           </div>
 
           <div class="btn-group">
-            <button type="button" class="btn btn-primary" id="btn_guardar_renta" onclick="guardarRenta()">📦 Registrar Renta y Apartar</button>
-            <button type="button" class="btn btn-warning" style="font-weight:800;" onclick="enviarRentaARemision()">🧾 Jalar a Nota 10×15 (Con Desglose Editable)</button>
+            <button type="button" class="btn btn-primary" id="btn_guardar_renta" onclick="guardarRenta()">📦 Registrar renta</button>
+            <button type="button" class="btn btn-warning" style="font-weight:800;" onclick="enviarRentaARemision()">🧾 Pasar a nota 10×15</button>
             <button type="button" class="btn btn-outline" style="border-color:#7c3aed; color:#5b21b6; font-weight:800;" onclick="guardarFormularioComoPerfilCliente()">⭐ Guardar/Actualizar Perfil de este Cliente</button>
             <button type="button" class="btn btn-success" onclick="agregarRentaCalendar()">📅 Google Calendar</button>
           </div>
@@ -4523,12 +4810,30 @@
 
     <!-- ================= TAB 4: NOTAS DE REMISIÓN (10 x 15 CM + LISTA DE PENDIENTES) ================= -->
     <section id="tab-remisiones" class="tab-content">
+
+      <!-- Encabezado de sección (v32) -->
+      <div class="seccion-intro no-print">
+        <div class="seccion-intro-texto">
+          <p class="seccion-kicker">Notas de venta</p>
+          <h1 class="seccion-titulo">Notas de remisión 10 × 15</h1>
+          <p class="seccion-desc">Para ventas de mostrador: impresiones, marcos, USB y más. Captura los productos a la izquierda y a la derecha verás la nota tal como se imprimirá.</p>
+        </div>
+        <details class="seccion-ayuda">
+          <summary>¿Cómo se usa?</summary>
+          <ol>
+            <li>Escribe el nombre y el teléfono del cliente.</li>
+            <li>Toca los productos que más vendes para sumarlos, o agrega uno a mano.</li>
+            <li>Si el cliente deja anticipo, anótalo: la nota calcula sola lo que resta.</li>
+            <li>Pulsa <strong>Imprimir</strong>. El folio avanza solo y la nota queda guardada en tu lista de pendientes.</li>
+          </ol>
+        </details>
+      </div>
       <div class="grid-2">
         <!-- Captura y Catálogo de lo que más vendes -->
         <div class="card no-print">
           <h2>
-            <span id="titulo_form_remision">🧾 Crear Nota de Remisión (10 × 15 cm)</span>
-            <button type="button" class="btn btn-outline btn-sm" onclick="nuevaRemision()">➕ Nueva Nota Limpia</button>
+            <span id="titulo_form_remision">🧾 Nueva nota</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="nuevaRemision()">➕ Nota en blanco</button>
           </h2>
           <input type="hidden" id="rem_edit_id" value="" />
 
@@ -4807,6 +5112,24 @@
     <!-- ================= TAB MAQUILA: CATÁLOGO DE MARCOS CON FOTO E INVERSIÓN AL PAQUETE ================= -->
     <section id="tab-maquila" class="tab-content no-print">
 
+      <!-- Encabezado de sección (v32) -->
+      <div class="seccion-intro no-print">
+        <div class="seccion-intro-texto">
+          <p class="seccion-kicker">Costos y maquila</p>
+          <h1 class="seccion-titulo">Cuánto te cuesta cada trabajo</h1>
+          <p class="seccion-desc">Calcula lo que inviertes en impresiones, marcos, USB, gasolina y pagos a empleados para conocer tu ganancia real. También guardas tu catálogo de marcos con foto.</p>
+        </div>
+        <details class="seccion-ayuda">
+          <summary>¿Cómo se usa?</summary>
+          <ol>
+            <li>En la calculadora suma los insumos de un trabajo (toca los botones rápidos o agrega renglones).</li>
+            <li>Aplica el total como inversión a un contrato para ver cuánto te queda libre.</li>
+            <li>Guarda la orden en el historial si quieres consultarla después.</li>
+            <li>Ajusta tus costos base en el catálogo cuando cambien los precios de tu proveedor.</li>
+          </ol>
+        </details>
+      </div>
+
       <!-- SECCIÓN 1: GALERÍA Y CATÁLOGO DE MARCOS QUE TRABAJO (CON FOTO, NOMBRE Y PRECIO APROX.) -->
       <div class="card" style="border: 2px solid #8b5cf6; background: linear-gradient(180deg, #ffffff 0%, #faf5ff 100%);">
         <h2>
@@ -5024,6 +5347,29 @@
 
     <!-- ================= TAB 5: DATOS DEL NEGOCIO Y RESPALDO ================= -->
     <section id="tab-config" class="tab-content no-print">
+
+      <!-- Encabezado de sección (v32) -->
+      <div class="seccion-intro no-print">
+        <div class="seccion-intro-texto">
+          <p class="seccion-kicker">Ajustes</p>
+          <h1 class="seccion-titulo">Datos del negocio, nube y respaldos</h1>
+          <p class="seccion-desc">Configura los datos que salen en tus contratos y notas, elige el estilo de la página, conecta la sincronización entre celular y computadora y descarga respaldos.</p>
+        </div>
+        <details class="seccion-ayuda">
+          <summary>¿Cómo se usa?</summary>
+          <ol>
+            <li>Revisa que el nombre, domicilio y teléfonos del negocio sean correctos: así aparecen en contratos y notas.</li>
+            <li>Elige el estilo que más te guste; se guarda en este dispositivo.</li>
+            <li>Descarga un <strong>respaldo</strong> al menos una vez por semana y guárdalo en tu Drive o correo.</li>
+          </ol>
+        </details>
+        <div class="selector-tema" role="radiogroup" aria-label="Estilo de la página">
+          <span class="selector-tema-lbl">Estilo:</span>
+          <button type="button" class="tema-opcion" data-tema-opcion="estudio" onclick="aplicarTema('estudio')" role="radio"><span class="tema-muestra m-estudio"></span>Estudio</button>
+          <button type="button" class="tema-opcion" data-tema-opcion="galeria" onclick="aplicarTema('galeria')" role="radio"><span class="tema-muestra m-galeria"></span>Galería</button>
+          <button type="button" class="tema-opcion" data-tema-opcion="clasico" onclick="aplicarTema('clasico')" role="radio"><span class="tema-muestra m-clasico"></span>Clásico</button>
+        </div>
+      </div>
       <div class="grid-2">
         <div class="card">
           <h2>⚙️ Datos Oficiales de Montenegro Multimedia</h2>
@@ -5064,6 +5410,11 @@
               <li>Copia el enlace que aparece arriba de tu base (termina en <code>.firebaseio.com</code> o <code>.firebasedatabase.app</code>) y pégalo aquí abajo:</li>
             </ol>
           </details>
+
+          <div class="aviso-seguridad">
+            <strong>⚠️ Importante:</strong> en "modo de prueba" cualquier persona que conozca tu URL puede ver y modificar tus datos.
+            No compartas la URL con nadie y descarga un respaldo seguido.
+          </div>
 
           <div class="form-group">
             <label>1. Pega aquí la URL de tu Firebase Realtime Database (o pega todo el bloque <code>firebaseConfig</code>):</label>
@@ -5124,10 +5475,10 @@
   </div>
 
   <!-- Barra de Navegación Inferior Fija para Celular en Formato Vertical -->
-  <nav class="mobile-bottom-nav no-print">
+  <nav class="mobile-bottom-nav no-print" aria-label="Secciones">
     <button type="button" class="mob-nav-item active" id="mob_btn_comando" onclick="switchTab('comando')">
-      <span class="mob-ico">📊</span>
-      <span>Comando</span>
+      <span class="mob-ico">🏠</span>
+      <span>Inicio</span>
     </button>
     <button type="button" class="mob-nav-item" id="mob_btn_contratos" onclick="switchTab('contratos')">
       <span class="mob-ico">📄</span>
@@ -5137,17 +5488,21 @@
       <span class="mob-ico">📅</span>
       <span>Calendario</span>
     </button>
-    <button type="button" class="mob-nav-item" id="mob_btn_maquila" onclick="switchTab('maquila')">
-      <span class="mob-ico">🧮</span>
-      <span>Maquila</span>
+    <button type="button" class="mob-nav-item" id="mob_btn_remisiones" onclick="switchTab('remisiones')">
+      <span class="mob-ico">🧾</span>
+      <span>Notas</span>
     </button>
     <button type="button" class="mob-nav-item" id="mob_btn_inventario" onclick="switchTab('inventario')">
       <span class="mob-ico">🎥</span>
       <span>Rentas</span>
     </button>
-    <button type="button" class="mob-nav-item" id="mob_btn_remisiones" onclick="switchTab('remisiones')">
-      <span class="mob-ico">🧾</span>
-      <span>Notas</span>
+    <button type="button" class="mob-nav-item" id="mob_btn_maquila" onclick="switchTab('maquila')">
+      <span class="mob-ico">🧮</span>
+      <span>Costos</span>
+    </button>
+    <button type="button" class="mob-nav-item" id="mob_btn_config" onclick="switchTab('config')">
+      <span class="mob-ico">⚙️</span>
+      <span>Ajustes</span>
     </button>
   </nav>
 
@@ -5168,6 +5523,33 @@
   <div id="print_only_stage"></div>
 
   <script>
+    // ===== Utilidades v32 =====
+    // Fecha de HOY en hora local (antes se usaba toISOString(), que da la fecha en hora UTC:
+    // en México, después de las 6 p.m. marcaba el día siguiente).
+    function fechaLocalISO(d) {
+      d = d || new Date();
+      const z = n => String(n).padStart(2, "0");
+      return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());
+    }
+
+    // Protección contra inyección de código: los textos (nombres, salones, productos...) se
+    // insertan en la página como HTML. Cambiamos < > " ' por caracteres tipográficos
+    // equivalentes para que nunca se interpreten como código. Las imágenes (data:) no se tocan.
+    const CLAVES_SIN_LIMPIAR = new Set(["firebaseRawInput", "gdocUrl1", "gdocUrl2"]);
+    function limpiarTexto(t) {
+      if (typeof t !== "string" || t.startsWith("data:") || !/[<>"']/.test(t)) return t;
+      return t.replace(/</g, "‹").replace(/>/g, "›").replace(/"/g, "”").replace(/'/g, "’");
+    }
+    function limpiarTextosInseguros(obj, profundidad = 0) {
+      if (!obj || typeof obj !== "object" || profundidad > 12) return obj;
+      for (const k of Object.keys(obj)) {
+        if (CLAVES_SIN_LIMPIAR.has(k)) continue;
+        const v = obj[k];
+        if (typeof v === "string") obj[k] = limpiarTexto(v);
+        else if (v && typeof v === "object") limpiarTextosInseguros(v, profundidad + 1);
+      }
+      return obj;
+    }
     // ================= NOTIFICACIONES VISUALES =================
     function notificar(mensaje, tipo = "ok") {
       const cont = document.getElementById("toast_container");
@@ -5431,7 +5813,7 @@
     // Variables del Mini Calendario
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth();
-    let calSelectedDate = new Date().toISOString().split("T")[0];
+    let calSelectedDate = fechaLocalISO();
 
     let state = {
       config: {
@@ -5542,7 +5924,7 @@
         }
       }
 
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = fechaLocalISO();
       calSelectedDate = hoy;
       document.getElementById("ev_fecha").value = hoy;
       document.getElementById("ev_fecha_cotizacion").value = hoy;
@@ -5670,6 +6052,7 @@
 
     function aplicarDatosRecibidosDeNube(remoto, forzarUI = false) {
       if (!remoto || typeof remoto !== "object") return;
+      limpiarTextosInseguros(remoto);
       const horaStr = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
       if (!forzarUI && remoto.updatedAt && remoto.updatedAt <= fbUltimaMarcaTiempoLocal) {
@@ -5876,6 +6259,7 @@
     }
 
     function guardarEstado() {
+      limpiarTextosInseguros(state);
       localStorage.setItem("montenegro_multimedia_v5", JSON.stringify(state));
       if (fbDatabaseUrl) {
         empujarEstadoAFirebase(false);
@@ -5889,6 +6273,22 @@
       refrescarTablas();
       notificar("Umbral de días para alerta roja actualizado.");
     }
+
+    // ===== Estilos de la página (v32) =====
+    const COLORES_BARRA_TEMA = { estudio: "#1c1814", galeria: "#ffffff", clasico: "#0f172a" };
+    function aplicarTema(nombre) {
+      if (!COLORES_BARRA_TEMA[nombre]) nombre = "estudio";
+      document.documentElement.dataset.tema = nombre;
+      try { localStorage.setItem("montenegro_tema", nombre); } catch (e) {}
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", COLORES_BARRA_TEMA[nombre]);
+      document.querySelectorAll("[data-tema-opcion]").forEach(b => {
+        const activo = b.dataset.temaOpcion === nombre;
+        b.classList.toggle("activo", activo);
+        b.setAttribute("aria-checked", activo ? "true" : "false");
+      });
+    }
+    document.addEventListener("DOMContentLoaded", () => aplicarTema(document.documentElement.dataset.tema));
 
     function switchTab(tabId) {
       document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
@@ -5926,7 +6326,7 @@
       const hoy = new Date();
       calYear = hoy.getFullYear();
       calMonth = hoy.getMonth();
-      calSelectedDate = hoy.toISOString().split("T")[0];
+      calSelectedDate = fechaLocalISO(hoy);
       const inpSesFecha = document.getElementById("ses_fecha");
       if (inpSesFecha) inpSesFecha.value = calSelectedDate;
       const inpEvRapFecha = document.getElementById("evrap_fecha");
@@ -5977,10 +6377,10 @@
       const btn = document.getElementById("btn_toggle_form_evento_rapido_cal");
       if (!btn) return;
       if (estaAbierto) {
-        btn.innerHTML = "✕ Cerrar Menú de Evento";
+        btn.innerHTML = "✕ Cerrar";
         btn.className = "btn btn-danger btn-sm";
       } else {
-        btn.innerHTML = "➕ Agregar Evento (Sin Contrato)";
+        btn.innerHTML = "➕ Agregar evento";
         btn.className = "btn btn-primary btn-sm";
       }
     }
@@ -6057,7 +6457,7 @@
       document.getElementById("btn_guardar_evrap_cal").textContent = "📸💾 Guardar en mi Calendario y Agenda";
       document.getElementById("evrap_cliente").value = "";
       document.getElementById("evrap_lugar").value = "";
-      document.getElementById("evrap_fecha").value = calSelectedDate || new Date().toISOString().split("T")[0];
+      document.getElementById("evrap_fecha").value = calSelectedDate || fechaLocalISO();
       if (document.getElementById("evrap_maps_url")) document.getElementById("evrap_maps_url").value = "";
       document.getElementById("evrap_notas").value = "";
       document.getElementById("evrap_telefono").value = "";
@@ -6193,10 +6593,10 @@
       const btn = document.getElementById("btn_toggle_form_sesion_cal");
       if (!btn) return;
       if (estaAbierto) {
-        btn.innerHTML = "✕ Cerrar Menú de Fecha Independiente";
+        btn.innerHTML = "✕ Cerrar";
         btn.className = "btn btn-danger btn-sm";
       } else {
-        btn.innerHTML = "📷 Agendar Sesión / Fecha Independiente";
+        btn.innerHTML = "📷 Agendar sesión";
         btn.className = "btn btn-success btn-sm";
       }
     }
@@ -6265,7 +6665,7 @@
       const sel = document.getElementById("ses_contrato_select");
       if (sel) sel.value = "";
       document.getElementById("ses_tipo").value = "Sesión de Fotos";
-      document.getElementById("ses_fecha").value = calSelectedDate || new Date().toISOString().split("T")[0];
+      document.getElementById("ses_fecha").value = calSelectedDate || fechaLocalISO();
       document.getElementById("ses_hora_inicio").value = "16:00";
       document.getElementById("ses_hora_fin").value = "18:00";
       document.getElementById("ses_cliente").value = "";
@@ -6475,7 +6875,7 @@
 
       const primerDiaSemana = new Date(calYear, calMonth, 1).getDay();
       const totalDiasMes = new Date(calYear, calMonth + 1, 0).getDate();
-      const hoyStr = new Date().toISOString().split("T")[0];
+      const hoyStr = fechaLocalISO();
 
       for (let i = 0; i < primerDiaSemana; i++) {
         const emptyDiv = document.createElement("div");
@@ -7080,7 +7480,7 @@
           document.getElementById("ev_total").value = pkg.precio;
           const antInicial = Math.round(pkg.precio * 0.5);
           document.getElementById("ev_anticipo").value = antInicial;
-          const fechaCot = document.getElementById("ev_fecha_cotizacion").value || new Date().toISOString().split("T")[0];
+          const fechaCot = document.getElementById("ev_fecha_cotizacion").value || fechaLocalISO();
           abonosFormulario = antInicial > 0
             ? [{ id: "ab_1", fecha: fechaCot, monto: antInicial, nota: "1er Anticipo (Al firmar contrato)" }]
             : [];
@@ -7621,7 +8021,7 @@
 
     function sincronizarPrimerAnticipoEnAbonos() {
       const antVal = Number(document.getElementById("ev_anticipo").value) || 0;
-      const fechaCot = document.getElementById("ev_fecha_cotizacion").value || new Date().toISOString().split("T")[0];
+      const fechaCot = document.getElementById("ev_fecha_cotizacion").value || fechaLocalISO();
       if (abonosFormulario.length === 0) {
         if (antVal > 0) {
           abonosFormulario.push({
@@ -7744,7 +8144,7 @@
         return;
       }
 
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = fechaLocalISO();
       const fecha = (inpFecha && inpFecha.value) ? inpFecha.value : hoy;
       const numPago = abonosFormulario.length + 1;
       const notaDefault = numPago === 1 ? "1er Anticipo (Al firmar)" : `Abono #${numPago} (Pago parcial)`;
@@ -8416,7 +8816,7 @@
       if (!ev) return;
       ev.estadoMaterial = nuevoEstado;
       if (nuevoEstado === "entregado") {
-        ev.fechaEntregado = new Date().toISOString().split("T")[0];
+        ev.fechaEntregado = fechaLocalISO();
       }
       guardarEstado();
       refrescarTablas();
@@ -8577,7 +8977,7 @@
         }
       }
 
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = fechaLocalISO();
       const fechaPago = (inpFecha && inpFecha.value) ? inpFecha.value : hoy;
       const numPago = ev.abonos.length + 1;
       const nota = (inpNota && inpNota.value.trim()) ? inpNota.value.trim() : `Abono #${numPago}`;
@@ -8642,7 +9042,7 @@
         }
         ev.abonos.push({
           id: "ab_liq_" + Date.now(),
-          fecha: new Date().toISOString().split("T")[0],
+          fecha: fechaLocalISO(),
           monto: restanteActual,
           nota: "Liquidación final"
         });
@@ -8812,10 +9212,10 @@
       const btn = document.getElementById("btn_toggle_contrato_anterior_agenda");
       if (!btn) return;
       if (estaAbierto) {
-        btn.innerHTML = "✕ Cerrar Panel de Contrato Anterior";
+        btn.innerHTML = "✕ Cerrar";
         btn.className = "btn btn-danger btn-sm";
       } else {
-        btn.innerHTML = "➕📂 Pasar Contrato Ya Hecho / Agregar Evento sin Hacer Contrato";
+        btn.innerHTML = "📂 Registrar contrato anterior";
         btn.className = "btn btn-success btn-sm";
       }
     }
@@ -8849,7 +9249,7 @@
     }
 
     function limpiarFormularioContratoAnteriorAgenda(silencioso = false) {
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = fechaLocalISO();
       document.getElementById("ant_edit_id").value = "";
       document.getElementById("titulo_form_ant_agenda").textContent = "📂 Pasar Contrato Ya Hecho / Registrar Evento Rápido en la Agenda";
       document.getElementById("btn_guardar_ant_agenda").textContent = "📂💾 Guardar en mi Agenda y Calendario (Sin Hacer Contrato Nuevo)";
@@ -9143,7 +9543,7 @@
     }
 
     function limpiarFormularioEvento() {
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = fechaLocalISO();
       document.getElementById("ev_edit_id").value = "";
       document.getElementById("titulo_form_evento").textContent = "📝 Capturar Contrato / Nuevo Evento";
       document.getElementById("ev_cliente").value = "";
@@ -9281,7 +9681,7 @@
     function renderizarBannerProximoEvento() {
       ordenarEventosPorFecha();
       const banner = document.getElementById("proximo_evento_banner");
-      const hoyStr = new Date().toISOString().split("T")[0];
+      const hoyStr = fechaLocalISO();
       const proximo = state.eventos.find(e => e.fecha >= hoyStr);
 
       if (!proximo) {
@@ -9329,7 +9729,7 @@
 
     // ================= GOOGLE CALENDAR =================
     function generarUrlGoogleCalendar({ titulo, fecha, horaInicio, horaFin, locacion, descripcion }) {
-      const fClean = (fecha || new Date().toISOString().split("T")[0]).replaceAll("-", "");
+      const fClean = (fecha || fechaLocalISO()).replaceAll("-", "");
       const hIni = (horaInicio || "12:00").replace(":", "") + "00";
       const hFin = (horaFin || "20:00").replace(":", "") + "00";
       const dates = `${fClean}T${hIni}/${fClean}T${hFin}`;
@@ -9785,7 +10185,7 @@
       if (extEl) extEl.value = pf.extras || "";
       document.getElementById("ren_notas").value = pf.notas || "";
 
-      const fechaActual = document.getElementById("ren_fecha").value || new Date().toISOString().split("T")[0];
+      const fechaActual = document.getElementById("ren_fecha").value || fechaLocalISO();
       const disp = obtenerDisponibilidadPorFecha(fechaActual);
       const equipoAjustado = {};
       let avisoStock = [];
@@ -9822,7 +10222,7 @@
     function enviarPerfilClienteARemision(perfilId) {
       const pf = (state.perfilesClientesRenta || []).find(p => p.id === perfilId);
       if (!pf) return;
-      const fechaHoy = document.getElementById("ren_fecha").value || new Date().toISOString().split("T")[0];
+      const fechaHoy = document.getElementById("ren_fecha").value || fechaLocalISO();
       const tempRenta = {
         id: "",
         cliente: pf.cliente,
@@ -9856,7 +10256,7 @@
     }
 
     function limpiarFormularioRenta() {
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = fechaLocalISO();
       document.getElementById("ren_edit_id").value = "";
       const pfEdit = document.getElementById("ren_perfil_edit_id");
       if (pfEdit) pfEdit.value = "";
@@ -10304,7 +10704,7 @@
       const renIdInput = document.getElementById("rem_renta_id");
       if (renIdInput) renIdInput.value = "";
       actualizarBadgeVinculoRenta("");
-      document.getElementById("titulo_form_remision").textContent = "🧾 Crear Nota de Remisión (10 × 15 cm)";
+      document.getElementById("titulo_form_remision").textContent = "🧾 Nueva nota";
       document.getElementById("rem_folio").value = "001";
       guardarEstado();
       renderizarRemision();
@@ -10338,11 +10738,11 @@
     }
 
     function nuevaRemision(silencioso = false) {
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = fechaLocalISO();
       document.getElementById("rem_edit_id").value = "";
       const renIdInput = document.getElementById("rem_renta_id");
       if (renIdInput) renIdInput.value = "";
-      document.getElementById("titulo_form_remision").textContent = "🧾 Crear Nota de Remisión (10 × 15 cm)";
+      document.getElementById("titulo_form_remision").textContent = "🧾 Nueva nota";
       state.remisionItems = [];
       document.getElementById("rem_cliente").value = "";
       document.getElementById("rem_telefono").value = "";
@@ -10465,7 +10865,7 @@
 
     function registrarNotaAlImprimir() {
       const cliente = document.getElementById("rem_cliente").value.trim() || "Cliente Mostrador";
-      const fecha = document.getElementById("rem_fecha").value || new Date().toISOString().split("T")[0];
+      const fecha = document.getElementById("rem_fecha").value || fechaLocalISO();
       let editId = document.getElementById("rem_edit_id").value;
       const rentaId = document.getElementById("rem_renta_id") ? document.getElementById("rem_renta_id").value : "";
 
@@ -10568,7 +10968,7 @@
       if (!nota) return;
       nota.estado = nuevoEstado;
       if (nuevoEstado === "entregado") {
-        nota.fechaEntregado = new Date().toISOString().split("T")[0];
+        nota.fechaEntregado = fechaLocalISO();
       }
       guardarEstado();
       refrescarTablas();
@@ -10834,7 +11234,7 @@
         document.getElementById("rem_cliente").value = renObj.cliente || "";
         document.getElementById("rem_telefono").value = renObj.telefono || "";
         document.getElementById("rem_direccion").value = `Renta de Equipo (${renObj.horaInicio || "09:00"} a ${renObj.horaFin || "21:00"} hrs)`;
-        document.getElementById("rem_fecha").value = renObj.fecha || new Date().toISOString().split("T")[0];
+        document.getElementById("rem_fecha").value = renObj.fecha || fechaLocalISO();
         document.getElementById("rem_anticipo").value = 0;
         document.getElementById("rem_notas").value = obsCombinadas;
         actualizarSiguienteFolioRemision();
@@ -11239,7 +11639,7 @@
       const renIdInput = document.getElementById("rem_renta_id");
       if (renIdInput) renIdInput.value = "";
       actualizarBadgeVinculoRenta("");
-      document.getElementById("titulo_form_remision").textContent = "🧾 Crear Nota de Remisión (10 × 15 cm)";
+      document.getElementById("titulo_form_remision").textContent = "🧾 Nueva nota";
       actualizarSiguienteFolioRemision();
       renderizarRemision();
     }
@@ -11322,7 +11722,7 @@
       const tbEv = document.getElementById("tabla_eventos");
       tbEv.innerHTML = "";
 
-      const hoyStr = new Date().toISOString().split("T")[0];
+      const hoyStr = fechaLocalISO();
       let proximoMarcado = false;
 
       const totalEvPendientes = state.eventos.filter(e => (e.estadoMaterial || "pendiente") === "pendiente" || e.estadoMaterial === "proceso").length;
@@ -12157,7 +12557,7 @@
         }
       }
 
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = fechaLocalISO();
       ev.abonos.push({
         id: "ab_" + Date.now(),
         fecha: hoy,
@@ -12196,7 +12596,7 @@
     }
 
     function limpiarFormContratoAnteriorCmd() {
-      const hoy = new Date().toISOString().split("T")[0];
+      const hoy = fechaLocalISO();
       document.getElementById("cmd_ant_edit_id").value = "";
       document.getElementById("cmd_ant_cliente").value = "";
       document.getElementById("cmd_ant_fecha").value = hoy;
@@ -12902,7 +13302,7 @@
       if (!Array.isArray(state.ordenesMaquila)) state.ordenesMaquila = [];
       state.ordenesMaquila.unshift({
         id: "ordm_" + Date.now(),
-        fecha: new Date().toISOString().split("T")[0],
+        fecha: fechaLocalISO(),
         nombre,
         items: JSON.parse(JSON.stringify(state.calculadoraMaquilaItems)),
         totalInversion,
@@ -13200,6 +13600,7 @@ Por favor confirmar de recibido. ¡Gracias!`;
     }
 
     function refrescarTodo() {
+      limpiarTextosInseguros(state);
       renderizarBannerProximoEvento();
       actualizarDisponibilidadEvento();
       actualizarVistaContrato();
