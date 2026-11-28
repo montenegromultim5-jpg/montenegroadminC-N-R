@@ -1,0 +1,7 @@
+node_modules/
+www/
+salida/
+# La llave de firma NUNCA se sube al repositorio
+*.jks
+*.keystore
+firma.properties

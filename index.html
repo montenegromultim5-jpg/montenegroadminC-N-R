@@ -3817,7 +3817,7 @@
     <div class="brand">
       <img class="logo-montenegro" alt="Montenegro Fotografía y Video" />
       <div>
-        <span class="brand-title">MONTENEGRO MULTIMEDIA <span class="version-badge">v33</span></span>
+        <span class="brand-title">MONTENEGRO MULTIMEDIA <span class="version-badge">v34</span></span>
         <span class="brand-sub">Fotografía y video · Panel del estudio</span>
       </div>
     </div>
@@ -6014,6 +6014,114 @@
       return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());
     }
 
+    // ===== Modo app Android (v34) =====
+    // Dentro de la APK (Capacitor) algunas funciones del navegador no existen: imprimir,
+    // descargar archivos, abrir WhatsApp/Maps en otra app y los avisos. Aquí se conectan
+    // con el teléfono. En el navegador normal (GitHub Pages) este bloque no hace nada.
+    const ES_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+    function appLlamar(metodo, datos) {
+      const C = window.Capacitor;
+      if (C && typeof C.nativePromise === "function") return C.nativePromise("Montenegro", metodo, datos || {});
+      return Promise.reject(new Error("Función del teléfono no disponible"));
+    }
+    function appAvisarError(e) {
+      const msg = (e && e.message) || String(e);
+      if (typeof notificar === "function") notificar("⚠️ " + msg, "error"); else alert(msg);
+    }
+    if (ES_APP) {
+      document.documentElement.classList.add("es-app");
+
+      // Imprimir con el servicio de impresión de Android (o "Guardar como PDF")
+      window.print = function () { appLlamar("print", { title: document.title }).catch(appAvisarError); };
+
+      // Enlaces externos (WhatsApp, Google Maps, Google Calendar...) se abren en su app
+      const abrirOriginal = window.open ? window.open.bind(window) : null;
+      window.open = function (url, destino, opciones) {
+        if (typeof url === "string" && /^(https?:|mailto:|tel:|sms:|whatsapp:|geo:|intent:)/i.test(url)) {
+          appLlamar("openExternal", { url }).catch(appAvisarError);
+          return null;
+        }
+        return abrirOriginal ? abrirOriginal(url, destino, opciones) : null;
+      };
+
+      // Descargas (respaldos, PDF, .txt, .doc): se guardan en Descargas/Montenegro y se pueden compartir
+      const blobsCreados = new Map();
+      const crearURLOriginal = URL.createObjectURL.bind(URL);
+      const revocarURLOriginal = URL.revokeObjectURL.bind(URL);
+      URL.createObjectURL = function (obj) {
+        const u = crearURLOriginal(obj);
+        if (obj instanceof Blob) blobsCreados.set(u, obj);
+        return u;
+      };
+      URL.revokeObjectURL = function (u) {
+        // Se espera un poco: la página suele revocar el enlace justo después de "descargar"
+        setTimeout(() => { blobsCreados.delete(u); revocarURLOriginal(u); }, 60000);
+      };
+      const esDescarga = a => !!(a && a.hasAttribute && a.hasAttribute("download") && /^(blob:|data:)/i.test(a.href || ""));
+      async function appGuardarEnlace(a) {
+        const nombre = a.getAttribute("download") || "archivo";
+        let blob = blobsCreados.get(a.href);
+        if (!blob) blob = await (await fetch(a.href)).blob();
+        const base64 = await new Promise((ok, mal) => {
+          const r = new FileReader();
+          r.onload = () => ok(String(r.result).split(",")[1] || "");
+          r.onerror = () => mal(r.error);
+          r.readAsDataURL(blob);
+        });
+        await appLlamar("saveFile", { filename: nombre, data: base64, mime: blob.type || "application/octet-stream" });
+      }
+      const manejarDescarga = a => { appGuardarEnlace(a).catch(appAvisarError); };
+      const clickOriginal = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        if (esDescarga(this)) { manejarDescarga(this); return; }
+        return clickOriginal.call(this);
+      };
+      const despacharOriginal = EventTarget.prototype.dispatchEvent;
+      HTMLAnchorElement.prototype.dispatchEvent = function (ev) {
+        if (ev && ev.type === "click" && esDescarga(this)) { manejarDescarga(this); return false; }
+        return despacharOriginal.call(this, ev);
+      };
+      document.addEventListener("click", ev => {
+        const a = ev.target && ev.target.closest ? ev.target.closest("a") : null;
+        if (!a) return;
+        if (esDescarga(a)) { ev.preventDefault(); manejarDescarga(a); }
+        else if (/^(https?:|mailto:|tel:|sms:|whatsapp:|geo:)/i.test(a.href || "") && (a.target === "_blank" || !a.href.startsWith(location.origin))) {
+          ev.preventDefault();
+          appLlamar("openExternal", { url: a.href }).catch(appAvisarError);
+        }
+      }, true);
+
+      // Avisos de eventos con notificaciones de Android
+      let permisoAvisos = "default";
+      appLlamar("checkNotifications").then(r => { permisoAvisos = r.permission; }).catch(() => {});
+      window.Notification = class {
+        constructor(titulo, opciones) {
+          appLlamar("notify", { title: String(titulo || ""), body: String((opciones && opciones.body) || "") }).catch(() => {});
+        }
+        static get permission() { return permisoAvisos; }
+        static async requestPermission() {
+          try { const r = await appLlamar("requestNotifications"); permisoAvisos = r.permission; } catch (e) {}
+          return permisoAvisos;
+        }
+      };
+    }
+
+    // Botón "atrás" del teléfono: cierra ventanas abiertas o regresa a Inicio.
+    // Devuelve true si hizo algo; false para dejar que la app se minimice.
+    window.__appAtras = function () {
+      const modal = document.getElementById("cob_modal");
+      if (modal && !modal.hidden) { cerrarModalCobros(); return true; }
+      const mas = document.getElementById("mob_mas_hoja");
+      if (mas && !mas.hidden) { toggleMenuMas(false); return true; }
+      const zoom = document.getElementById("modal_zoom_marco");
+      if (zoom && getComputedStyle(zoom).display !== "none") { if (typeof cerrarModalZoomMarco === "function") cerrarModalZoomMarco(); return true; }
+      const notif = document.getElementById("notif_drawer_panel");
+      if (notif && getComputedStyle(notif).display !== "none") { notif.style.display = "none"; return true; }
+      const activa = document.querySelector(".tab-content.active");
+      if (activa && activa.id !== "tab-comando") { switchTab("comando"); return true; }
+      return false;
+    };
+
     // Protección contra inyección de código: los textos (nombres, salones, productos...) se
     // insertan en la página como HTML. Cambiamos < > " ' por caracteres tipográficos
     // equivalentes para que nunca se interpreten como código. Las imágenes (data:) no se tocan.
@@ -6764,6 +6872,7 @@
       try { localStorage.setItem("montenegro_tema", nombre); } catch (e) {}
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute("content", COLORES_BARRA_TEMA[nombre]);
+      if (ES_APP) appLlamar("setBarColor", { color: COLORES_BARRA_TEMA[nombre] }).catch(() => {});
       document.querySelectorAll("[data-tema-opcion]").forEach(b => {
         const activo = b.dataset.temaOpcion === nombre;
         b.classList.toggle("activo", activo);
