@@ -3801,6 +3801,58 @@
       #toast_container { bottom: 140px; right: 14px; left: 14px; }
     }
 
+    /* ===================== 5. Que todo quepa en la pantalla (v35) =====================
+       Sin esto, en celulares las columnas se estiraban al ancho de su contenido (tablas,
+       calendario, nota 10x15), la página quedaba más ancha que la pantalla y el teléfono
+       la alejaba: todo se veía chiquito y había que hacer zoom. */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    .grid-2 > *, .calendar-layout > *, .form-row > *, .form-row-3 > *, .bloque-item > *,
+    .cob-grid-montos > *, main > *, .tab-content > * { min-width: 0; }
+    img, video, canvas { max-width: 100%; }
+    input, select, textarea { max-width: 100%; min-width: 0; }
+
+    /* Red de seguridad: si algo llegara a ser más ancho, se recorta en vez de alejar toda la página */
+    html, body { overflow-x: clip; }
+
+    /* Renglones para anotar abonos */
+    .abono-rapido-grid { display: grid; grid-template-columns: 82px 108px auto auto; gap: 0.22rem; align-items: center; }
+    .abono-nuevo-grid { display: grid; grid-template-columns: 130px 115px 1fr auto; gap: 0.35rem; align-items: center; }
+
+    /* La nota 10x15 se reduce para caber (la escala la calcula ajustarVistasPrevias()) */
+    #remision_printable { zoom: var(--escala-vista, 1); }
+
+    @media (max-width: 820px) {
+      /* Tablas largas: se deslizan de lado dentro de su tarjeta */
+      main table:not(.mobile-cards-table):not(.payment-table-contract):not(.nota-10x15-table) {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .abono-rapido-grid, .abono-nuevo-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .abono-rapido-grid .btn, .abono-nuevo-grid .btn { width: 100%; }
+      .clean-abono-item { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+      .clean-abono-item input { flex: 1 1 88px; min-width: 0; }
+      .abono-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+      /* Vista previa del contrato (solo en pantalla; el PDF y lo impreso no cambian) */
+      #contrato_preview_container { padding: 1rem 0.85rem; }
+      #contrato_preview_container .contract-header-brand { flex-wrap: wrap; gap: 0.5rem; }
+      #contrato_preview_container .contract-header-brand > * { min-width: 0; max-width: 100%; }
+      #contrato_preview_container .payment-table-contract { font-size: 0.68rem; table-layout: fixed; width: 100%; }
+      #contrato_preview_container .payment-table-contract th,
+      #contrato_preview_container .payment-table-contract td { padding: 3px 4px; overflow-wrap: anywhere; }
+      #contrato_preview_container .contract-includes-split { grid-template-columns: 1fr; }
+
+      .badge { white-space: normal; max-width: 100%; }
+      #cmd_mes_balance_select { max-width: 62vw; }
+      .equip-row { flex-wrap: wrap; gap: 0.45rem; }
+      .equip-row > :first-child { flex: 1 1 100%; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     }
@@ -3817,7 +3869,7 @@
     <div class="brand">
       <img class="logo-montenegro" alt="Montenegro Fotografía y Video" />
       <div>
-        <span class="brand-title">MONTENEGRO MULTIMEDIA <span class="version-badge">v34</span></span>
+        <span class="brand-title">MONTENEGRO MULTIMEDIA <span class="version-badge">v35</span></span>
         <span class="brand-sub">Fotografía y video · Panel del estudio</span>
       </div>
     </div>
@@ -4534,7 +4586,7 @@
 
             <div id="lista_abonos_dom" style="margin-bottom:0.5rem;"></div>
 
-            <div style="display:grid; grid-template-columns: 130px 115px 1fr auto; gap:0.35rem; align-items:center;">
+            <div class="abono-nuevo-grid">
               <input type="date" id="nuevo_abono_fecha" style="padding:0.32rem 0.45rem; font-size:0.78rem;" />
               <input type="number" id="nuevo_abono_monto" placeholder="$ Monto" min="1" style="padding:0.32rem 0.45rem; font-size:0.8rem; font-weight:800;" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarAbonoFormulario();}" />
               <input type="text" id="nuevo_abono_nota" placeholder="Nota (Ej. 2do abono quincenal)" style="padding:0.32rem 0.45rem; font-size:0.78rem;" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarAbonoFormulario();}" />
@@ -7302,6 +7354,21 @@
       if (e.key === "Escape") { cerrarModalCobros(); toggleMenuMas(false); }
     });
 
+    // La nota 10x15 mide 100 mm (378 px); en celulares angostos se reduce para que quepa completa.
+    function ajustarVistasPrevias() {
+      const el = document.getElementById("remision_printable");
+      if (!el) return;
+      el.style.removeProperty("--escala-vista");
+      const padre = el.parentElement;
+      if (!padre || !padre.clientWidth) return;
+      const csp = getComputedStyle(padre), cse = getComputedStyle(el);
+      const disponible = padre.clientWidth - parseFloat(csp.paddingLeft) - parseFloat(csp.paddingRight);
+      const necesario = 378 + parseFloat(cse.paddingLeft) + parseFloat(cse.paddingRight) + 2;
+      const escala = Math.min(1, disponible / necesario);
+      if (escala < 0.995) el.style.setProperty("--escala-vista", escala.toFixed(3));
+    }
+    window.addEventListener("resize", () => ajustarVistasPrevias());
+
     function switchTab(tabId) {
       toggleMenuMas(false);
       document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
@@ -7318,6 +7385,7 @@
         if (mas) mas.classList.add("active");
       }
       refrescarTodo();
+      ajustarVistasPrevias();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -12975,7 +13043,7 @@
                 <div style="font-size:0.7rem; font-weight:800; color:#334155; margin-bottom:0.22rem;">
                   ➕ Anotar nuevo pago a cuenta:
                 </div>
-                <div style="display:grid; grid-template-columns: 82px 108px auto auto; gap:0.22rem; align-items:center;">
+                <div class="abono-rapido-grid">
                   <input type="number" id="abono_rapido_monto_${ev.id}" placeholder="$ Monto" min="1"
                     style="padding:0.24rem 0.32rem; font-size:0.76rem; font-weight:800;"
                     onkeydown="if(event.key==='Enter'){event.preventDefault();agregarAbonoRapidoEvento('${ev.id}');}" />
@@ -13278,7 +13346,7 @@
       });
 
       const listaMeses = Array.from(mesesSet).sort();
-      sel.innerHTML = `<option value="TODOS">📊 Todos los Meses (Acumulado General)</option>`;
+      sel.innerHTML = `<option value="TODOS">📊 Todos los meses</option>`;
       listaMeses.forEach(ym => {
         const opt = document.createElement("option");
         opt.value = ym;
