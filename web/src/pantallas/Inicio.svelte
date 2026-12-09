@@ -11,10 +11,18 @@
   import { plural } from "../lib/dominio/texto";
   import { abrirExterno } from "../lib/app/puente";
   import { ir } from "../lib/ruta.svelte";
+  import { TONO, TONO_ETAPA, claseTono, type Tono } from "../lib/ui/tonos";
   import ContratoAnterior from "./contratos/ContratoAnterior.svelte";
-  import { IcoAgregar, IcoLugar, IcoSiguiente } from "../lib/ui/iconos";
+  import SesionDialogo from "./SesionDialogo.svelte";
+  import DeudaDialogo from "./DeudaDialogo.svelte";
+  import {
+    IcoAlerta, IcoAnteriorContrato, IcoCobrado, IcoCobros, IcoContratos, IcoImprimir, IcoLugar, IcoNotas, IcoReloj,
+    IcoRentas, IcoSesion, IcoSiguiente,
+  } from "../lib/ui/iconos";
 
   let dialogoAnterior = $state(false);
+  let dialogoSesion = $state(false);
+  let dialogoDeuda = $state(false);
   const hoy = fechaLocalISO();
   const mes = hoy.slice(0, 7);
   const nombreDelMes = MESES[Number(mes.slice(5)) - 1];
@@ -36,7 +44,17 @@
     const atrasados = activos.filter((ev) => retraso(ev, e.config).atrasado && ev.fecha < hoy);
     const sinImprimir = activos.filter((ev) => ev.impreso === false && !ev.esEventoSinContrato);
     const notasAtrasadas = e.notasGuardadas.filter((n) => retrasoNota(n, e.config).atrasada);
-    return { dias: [...porDia.entries()], porCobrar: totalPorCobrar(cobros), personas: new Set(cobros.map((c) => c.quien.trim().toLowerCase())).size, b, etapas, conRecargo, atrasados, sinImprimir, notasAtrasadas };
+    const atencion: { texto: string; href: string; tono: Tono; Ico: typeof IcoAlerta }[] = [];
+    if (conRecargo.length) atencion.push({ texto: `${plural(conRecargo.length, "contrato con recargo", "contratos con recargo")} por atraso en el pago`, href: "#/cobros?f=contrato", tono: "rosa", Ico: IcoAlerta });
+    if (atrasados.length) atencion.push({ texto: `${plural(atrasados.length, "contrato", "contratos")} con el material atrasado`, href: "#/contratos?f=atrasados", tono: "ambar", Ico: IcoReloj });
+    if (sinImprimir.length) atencion.push({ texto: plural(sinImprimir.length, "contrato sin imprimir", "contratos sin imprimir"), href: "#/contratos?f=sin-imprimir", tono: "turquesa", Ico: IcoImprimir });
+    if (notasAtrasadas.length) atencion.push({ texto: `${plural(notasAtrasadas.length, "nota", "notas")} con más de ${e.config.diasAlertaNota} días sin entregar`, href: "#/notas?f=atrasadas", tono: "naranja", Ico: IcoNotas });
+    return {
+      dias: [...porDia.entries()],
+      porCobrar: totalPorCobrar(cobros),
+      personas: new Set(cobros.map((c) => c.quien.trim().toLowerCase())).size,
+      b, etapas, enProduccion: activos.length, atencion,
+    };
   });
 
   function tituloDia(f: string): string {
@@ -54,44 +72,89 @@
   }
 
   const nombreTipo = { evento: "Evento", sesion: "Sesión", renta: "Renta" } as const;
-  const titulo = (() => {
+  const fechaDeHoy = (() => {
     const t = fechaLarga(hoy);
     return t.charAt(0).toUpperCase() + t.slice(1);
   })();
+  const saludo = (() => {
+    const h = new Date().getHours();
+    return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+  })();
 </script>
 
-<header class="cabeza">
-  <h1>{titulo}</h1>
-  <div class="acciones">
-    <a class="btn btn-primario" href="#/contratos/nuevo"><IcoAgregar aria-hidden="true" />Nuevo contrato</a>
-    <button type="button" class="btn btn-secundario" onclick={() => (dialogoAnterior = true)}>Registrar contrato anterior</button>
-    <a class="btn btn-secundario" href="#/notas/nueva">Nueva nota</a>
-  </div>
+<header class="saludo">
+  <p class="fecha-hoy">{fechaDeHoy}</p>
+  <h1>{saludo}</h1>
 </header>
 
+<section class="rapidas" aria-labelledby="t-rapidas">
+  <h2 id="t-rapidas" class="sr">Crear algo nuevo</h2>
+  <a class="rapida tarjeta {claseTono(TONO.contrato)}" href="#/contratos/nuevo">
+    <span class="insignia llena" aria-hidden="true"><IcoContratos /></span>
+    <span>Nuevo contrato</span>
+  </a>
+  <a class="rapida tarjeta {claseTono(TONO.nota)}" href="#/notas/nueva">
+    <span class="insignia llena" aria-hidden="true"><IcoNotas /></span>
+    <span>Nueva nota</span>
+  </a>
+  <a class="rapida tarjeta {claseTono(TONO.renta)}" href="#/rentas/nueva">
+    <span class="insignia llena" aria-hidden="true"><IcoRentas /></span>
+    <span>Nueva renta</span>
+  </a>
+  <button type="button" class="rapida tarjeta {claseTono(TONO.sesion)}" onclick={() => (dialogoSesion = true)}>
+    <span class="insignia llena" aria-hidden="true"><IcoSesion /></span>
+    <span>Sesión de fotos</span>
+  </button>
+  <button type="button" class="rapida tarjeta {claseTono(TONO.deuda)}" onclick={() => (dialogoDeuda = true)}>
+    <span class="insignia llena" aria-hidden="true"><IcoCobros /></span>
+    <span>Anotar deuda</span>
+  </button>
+  <button type="button" class="rapida tarjeta {claseTono(TONO.contrato)}" onclick={() => (dialogoAnterior = true)}>
+    <span class="insignia" aria-hidden="true"><IcoAnteriorContrato /></span>
+    <span>Contrato anterior</span>
+  </button>
+</section>
+
 <section class="cifras" aria-label="Resumen de dinero">
-  <a class="cifra-bloque" href="#/cobros">
-    <span class="cifra-titulo">Te deben</span>
-    <span class="cifra num">{dinero(datos.porCobrar)}</span>
+  <a class="cifra-tarjeta tarjeta {claseTono(TONO.cobro)} deben" href="#/cobros">
+    <span class="cifra-cabeza"><span class="insignia chica" aria-hidden="true"><IcoCobros /></span>Te deben</span>
+    <span class="cifra num debe">{dinero(datos.porCobrar)}</span>
     <span class="cifra-nota">{datos.personas ? plural(datos.personas, "persona", "personas") : "Nadie tiene saldo"}</span>
   </a>
-  <div class="cifra-bloque">
-    <span class="cifra-titulo">Cobrado en {nombreDelMes}</span>
-    <span class="cifra num">{dinero(datos.b.cobradoEnElMes)}</span>
+  <a class="cifra-tarjeta tarjeta {claseTono(TONO.pago)}" href="#/cobros?vista=personas">
+    <span class="cifra-cabeza"><span class="insignia chica" aria-hidden="true"><IcoCobrado /></span>Cobrado en {nombreDelMes}</span>
+    <span class="cifra num pagado-ok">{dinero(datos.b.cobradoEnElMes)}</span>
     <span class="cifra-nota">Pagos registrados este mes</span>
-  </div>
-  <a class="cifra-bloque" href="#/contratos?mes={mes}">
-    <span class="cifra-titulo">Contratos de {nombreDelMes}</span>
+  </a>
+  <a class="cifra-tarjeta tarjeta {claseTono(TONO.contrato)}" href="#/contratos?mes={mes}">
+    <span class="cifra-cabeza"><span class="insignia chica" aria-hidden="true"><IcoContratos /></span>Contratos de {nombreDelMes}</span>
     <span class="cifra num">{dinero(datos.b.bruto)}</span>
     <span class="cifra-nota">{plural(datos.b.eventos, "evento", "eventos")}, te quedan {dinero(datos.b.neto)} libres</span>
   </a>
 </section>
 
+{#if datos.atencion.length}
+  <section class="atencion" aria-labelledby="t-atencion">
+    <h2 id="t-atencion">Necesita tu atención</h2>
+    <ul>
+      {#each datos.atencion as a (a.href)}
+        <li>
+          <a class="aviso-fila tarjeta {claseTono(a.tono)}" href={a.href}>
+            <span class="insignia chica llena" aria-hidden="true"><a.Ico /></span>
+            <span class="aviso-texto">{a.texto}</span>
+            <IcoSiguiente aria-hidden="true" />
+          </a>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
 <div class="columnas">
   <section class="agenda" aria-labelledby="t-agenda">
     <div class="encabezado-seccion">
       <h2 id="t-agenda">Próximos 14 días</h2>
-      <a class="btn btn-texto" href="#/calendario">Calendario</a>
+      <a class="btn btn-texto tono-violeta" href="#/calendario">Ver calendario</a>
     </div>
     {#if datos.dias.length === 0}
       <div class="vacio">
@@ -106,14 +169,17 @@
             <h3 class="dia" class:hoy={fecha === hoy}>{tituloDia(fecha)}</h3>
             <ul class="citas">
               {#each citas as c (c.tipo + c.id)}
-                <li class="cita">
+                <li class="cita tarjeta franja {claseTono(TONO[c.tipo])}">
                   <button type="button" class="cita-boton" onclick={() => abrirCita(c)}>
                     <span class="hora num">{c.hora || "Todo el día"}</span>
                     <span class="cita-texto">
                       <span class="cita-titulo">{c.titulo}</span>
-                      <span class="cita-detalle">{nombreTipo[c.tipo]}: {c.detalle}</span>
+                      <span class="cita-detalle">{c.detalle}</span>
                     </span>
-                    {#if c.saldo > 0}<span class="estado estado-aviso num">Falta {dinero(c.saldo)}</span>{/if}
+                    <span class="cita-marcas">
+                      <span class="chip">{nombreTipo[c.tipo]}</span>
+                      {#if c.saldo > 0}<span class="chip tono-rosa num">Falta {dinero(c.saldo)}</span>{/if}
+                    </span>
                   </button>
                   {#if c.lugar || c.mapsUrl}
                     <button type="button" class="btn btn-texto btn-chico lugar" onclick={() => abrirExterno(urlMaps(c.mapsUrl, c.lugar))}>
@@ -129,106 +195,113 @@
     {/if}
   </section>
 
-  <div class="lado">
-    <section aria-labelledby="t-produccion">
-      <div class="encabezado-seccion">
-        <h2 id="t-produccion">Producción</h2>
-        <a class="btn btn-texto" href="#/contratos?f=activos">Ver todo</a>
-      </div>
-      <ul class="etapas">
+  <section class="produccion tarjeta" aria-labelledby="t-produccion">
+    <div class="encabezado-seccion">
+      <h2 id="t-produccion">Producción</h2>
+      <a class="btn btn-texto" href="#/contratos?f=activos">Ver todo</a>
+    </div>
+    <p class="tenue pequeno">{datos.enProduccion ? `${plural(datos.enProduccion, "contrato", "contratos")} sin entregar` : "Todo está entregado."}</p>
+    {#if datos.enProduccion}
+      <div class="pila" aria-hidden="true">
         {#each datos.etapas as et (et.id)}
-          <li>
-            <a class="etapa" href="#/contratos?etapa={et.id}">
-              <span class="etapa-num num">{et.contratos.length}</span>
-              <span class="etapa-texto">
-                <span class="etapa-nombre">{et.nombre}</span>
-                <span class="etapa-clientes">{et.contratos.length ? et.contratos.slice(0, 3).map((c) => c.cliente).join(", ") + (et.contratos.length > 3 ? ` y ${et.contratos.length - 3} más` : "") : et.detalle}</span>
-              </span>
-              <IcoSiguiente aria-hidden="true" />
-            </a>
-          </li>
+          {#if et.contratos.length}<span class={claseTono(TONO_ETAPA[et.id])} style:flex-grow={et.contratos.length}></span>{/if}
         {/each}
-      </ul>
-    </section>
-
-    {#if datos.conRecargo.length || datos.atrasados.length || datos.sinImprimir.length || datos.notasAtrasadas.length}
-      <section aria-labelledby="t-atencion">
-        <h2 id="t-atencion">Necesita tu atención</h2>
-        <ul class="pendientes">
-          {#if datos.conRecargo.length}
-            <li><a href="#/cobros?f=contrato">{plural(datos.conRecargo.length, "contrato con recargo", "contratos con recargo")} por atraso en el pago</a></li>
-          {/if}
-          {#if datos.atrasados.length}
-            <li><a href="#/contratos?f=atrasados">{plural(datos.atrasados.length, "contrato", "contratos")} con el material atrasado</a></li>
-          {/if}
-          {#if datos.sinImprimir.length}
-            <li><a href="#/contratos?f=sin-imprimir">{plural(datos.sinImprimir.length, "contrato sin imprimir", "contratos sin imprimir")}</a></li>
-          {/if}
-          {#if datos.notasAtrasadas.length}
-            <li><a href="#/notas?f=atrasadas">{plural(datos.notasAtrasadas.length, "nota", "notas")} con más de {almacen.estado.config.diasAlertaNota} días sin entregar</a></li>
-          {/if}
-        </ul>
-      </section>
+      </div>
     {/if}
-  </div>
+    <ul class="etapas">
+      {#each datos.etapas as et (et.id)}
+        <li>
+          <a class="etapa {claseTono(TONO_ETAPA[et.id])}" href="#/contratos?etapa={et.id}">
+            <span class="insignia chica num" class:llena={et.contratos.length > 0}>{et.contratos.length}</span>
+            <span class="etapa-texto">
+              <span class="etapa-nombre">{et.nombre}</span>
+              <span class="etapa-clientes">{et.contratos.length ? et.contratos.slice(0, 3).map((c) => c.cliente).join(", ") + (et.contratos.length > 3 ? ` y ${et.contratos.length - 3} más` : "") : et.detalle}</span>
+            </span>
+            <IcoSiguiente aria-hidden="true" />
+          </a>
+        </li>
+      {/each}
+    </ul>
+  </section>
 </div>
 
 <ContratoAnterior abierto={dialogoAnterior} alCerrar={() => (dialogoAnterior = false)} />
+<SesionDialogo abierto={dialogoSesion} fecha={hoy} alCerrar={() => (dialogoSesion = false)} />
+<DeudaDialogo abierto={dialogoDeuda} alCerrar={() => (dialogoDeuda = false)} />
 
 <style>
-  .cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); margin-bottom: var(--space-lg); }
-  .cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--color-rule); border-bottom: 1px solid var(--color-rule); margin-bottom: var(--space-xl); }
-  .cifra-bloque { display: grid; gap: var(--space-2xs); padding: var(--space-md) var(--space-lg); color: inherit; text-decoration: none; min-width: 0; }
-  .cifra-bloque:first-child { padding-left: 0; }
-  .cifra-bloque + .cifra-bloque { border-left: 1px solid var(--color-rule); }
-  a.cifra-bloque { border-radius: 0; }
-  @media (hover: hover) { a.cifra-bloque:hover .cifra-titulo { text-decoration: underline; } }
-  .cifra-titulo { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); }
-  .cifra { font-size: var(--text-2xl); font-weight: 700; line-height: 1.1; letter-spacing: var(--tracking-display); }
-  .cifra-nota { font-size: var(--text-sm); color: var(--color-ink-2); }
+  .saludo { display: grid; gap: var(--space-3xs); margin-bottom: var(--space-lg); }
+  .fecha-hoy { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); }
 
-  .columnas { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--space-xl); align-items: start; }
+  /* Acciones rápidas: un botón grande de color por cada cosa que se puede crear */
+  .rapidas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-lg); }
+  .rapida { display: grid; justify-items: start; align-content: start; gap: var(--space-sm); padding: var(--space-md); font-weight: 700; font-size: var(--text-sm); line-height: 1.25; color: var(--color-ink); }
+  button.rapida { width: 100%; }
+
+  /* Cifras de dinero */
+  .cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-lg); }
+  .cifra-tarjeta { display: grid; gap: var(--space-2xs); padding: var(--space-md); min-width: 0; }
+  .cifra-cabeza { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); }
+  .cifra { font-size: var(--text-2xl); font-weight: 800; line-height: 1.1; letter-spacing: var(--tracking-display); margin-top: var(--space-2xs); }
+  .cifra-nota { font-size: var(--text-sm); color: var(--color-ink-2); }
+  .deben { background: linear-gradient(135deg, var(--color-card) 55%, var(--rosa-suave)); }
+
+  /* Avisos */
+  .atencion { display: grid; gap: var(--space-sm); margin-bottom: var(--space-lg); }
+  .atencion ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-xs); }
+  .aviso-fila { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-sm); background: var(--tono-suave); border-color: transparent; box-shadow: none; }
+  .aviso-texto { flex: 1; font-weight: 600; font-size: var(--text-sm); color: var(--color-ink); }
+  .aviso-fila > :global(svg) { width: 18px; height: 18px; color: var(--tono-fuerte); flex-shrink: 0; }
+
+  /* Agenda y producción */
+  .columnas { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
   .agenda { display: grid; gap: var(--space-md); }
   .dias { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-lg); }
   .dia { font-size: var(--text-sm); font-weight: 700; color: var(--color-ink-2); margin-bottom: var(--space-xs); }
-  .dia.hoy { color: var(--color-accent-strong); }
-  .citas { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); }
-  .cita { border-bottom: 1px solid var(--color-rule); display: grid; }
-  .cita-boton { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: start; gap: var(--space-sm); width: 100%; padding: var(--space-sm) 0; border: 0; background: transparent; text-align: left; color: inherit; cursor: pointer; font: inherit; }
+  .dia.hoy { display: inline-block; padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-card); }
+  .citas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
+  .cita { display: grid; }
+  .cita-boton { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr) auto; align-items: start; gap: var(--space-sm); width: 100%; padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-lg); border: 0; background: transparent; text-align: left; color: inherit; cursor: pointer; font: inherit; border-radius: var(--radius-card); }
   @media (hover: hover) { .cita-boton:hover .cita-titulo { text-decoration: underline; } }
-  .hora { font-size: var(--text-sm); color: var(--color-ink-2); padding-top: var(--space-3xs); }
+  .hora { font-size: var(--text-sm); font-weight: 700; color: var(--tono-fuerte); padding-top: var(--space-3xs); }
   .cita-texto { display: grid; gap: var(--space-3xs); min-width: 0; }
-  .cita-titulo { font-weight: 600; }
+  .cita-titulo { font-weight: 700; }
   .cita-detalle { font-size: var(--text-sm); color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
-  .lugar { justify-self: start; margin: calc(-1 * var(--space-xs)) 0 var(--space-xs) calc(4.5rem + var(--space-xs)); max-width: calc(100% - 4.5rem - var(--space-xs)); }
+  .cita-marcas { display: grid; justify-items: end; gap: var(--space-2xs); }
+  .lugar { justify-self: start; margin: calc(-1 * var(--space-sm)) 0 var(--space-xs) calc(4.25rem + var(--space-lg)); max-width: calc(100% - 4.25rem - var(--space-xl)); }
   .lugar span { overflow: hidden; text-overflow: ellipsis; }
 
-  .lado { display: grid; gap: var(--space-xl); }
-  .lado section { display: grid; gap: var(--space-sm); }
-  .etapas { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); }
-  .etapa { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); padding: var(--space-sm) 0; border-bottom: 1px solid var(--color-rule); color: inherit; text-decoration: none; }
-  .etapa :global(svg) { width: 18px; height: 18px; color: var(--color-ink-2); }
-  @media (hover: hover) { .etapa:hover .etapa-nombre { text-decoration: underline; } }
-  .etapa-num { font-size: var(--text-xl); font-weight: 700; }
+  .produccion { display: grid; gap: var(--space-sm); padding: var(--space-md); }
+  .pila { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; gap: 2px; }
+  .pila span { background: var(--tono); min-width: 6px; }
+  .etapas { list-style: none; margin: 0; padding: 0; display: grid; }
+  .etapa { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-2xs); border-radius: var(--radius-control); color: inherit; text-decoration: none; }
+  .etapa .insignia { font-weight: 800; font-size: var(--text-md); }
+  .etapa > :global(svg) { width: 18px; height: 18px; color: var(--color-muted); }
+  @media (hover: hover) { .etapa:hover { background: var(--color-paper); } }
   .etapa-texto { display: grid; min-width: 0; }
-  .etapa-nombre { font-weight: 600; }
+  .etapa-nombre { font-weight: 700; }
   .etapa-clientes { font-size: var(--text-sm); color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pendientes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
-  .pendientes a { display: block; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); background: var(--color-warn-weak); color: var(--color-warn); font-weight: 600; font-size: var(--text-sm); text-decoration: none; }
-  @media (hover: hover) { .pendientes a:hover { text-decoration: underline; } }
 
+  @media (max-width: 75rem) {
+    .rapidas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
   @media (max-width: 60rem) {
     .columnas { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 40rem) {
-    .cabeza .acciones { width: 100%; }
-    .cabeza .acciones .btn { flex: 1 1 auto; }
-    .cifras { grid-template-columns: minmax(0, 1fr); }
-    .cifra-bloque { padding: var(--space-sm) 0; }
-    .cifra-bloque + .cifra-bloque { border-left: 0; border-top: 1px solid var(--color-rule); }
-    .cifra { font-size: var(--text-xl); }
-    .cita-boton { grid-template-columns: 3.75rem minmax(0, 1fr); }
-    .cita-boton .estado { grid-column: 2; justify-self: start; }
-    .lugar { margin-left: calc(3.75rem + var(--space-xs)); max-width: calc(100% - 3.75rem - var(--space-xs)); }
+    .saludo { margin-bottom: var(--space-md); }
+    .rapidas { gap: var(--space-xs); }
+    .rapida { padding: var(--space-sm); gap: var(--space-xs); font-size: 0.8125rem; }
+    .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); }
+    .cifras .deben { grid-column: 1 / -1; }
+    .cifra-tarjeta { padding: var(--space-sm); }
+    .cifra { font-size: var(--text-lg); }
+    .deben .cifra { font-size: var(--text-2xl); }
+    .cifra-cabeza { font-size: var(--text-xs); }
+    .cifra-nota { font-size: var(--text-xs); }
+    .cita-boton { grid-template-columns: 3.5rem minmax(0, 1fr); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md); }
+    .cita-marcas { grid-column: 2; justify-items: start; display: flex; flex-wrap: wrap; }
+    .lugar { margin-left: calc(3.5rem + var(--space-md)); max-width: calc(100% - 3.5rem - var(--space-lg)); }
   }
 </style>

@@ -5,14 +5,15 @@
   import { disponibilidad, equipoTexto, faltantesDeEquipo } from "../lib/dominio/contratos";
   import { dinero, num } from "../lib/dominio/dinero";
   import { calendarDeRenta } from "../lib/dominio/enlaces";
-  import { fechaLocalISO, fechaMini, relativo } from "../lib/dominio/fechas";
+  import { fechaLocalISO, MESES, relativo } from "../lib/dominio/fechas";
   import { plural } from "../lib/dominio/texto";
   import type { PerfilRenta, Renta } from "../lib/dominio/tipos";
   import { abrirExterno } from "../lib/app/puente";
   import { ir, nav, regresar } from "../lib/ruta.svelte";
   import DeudaDialogo from "./DeudaDialogo.svelte";
   import { avisos } from "../lib/ui/avisos.svelte";
-  import { IcoAgendar, IcoAgregar, IcoAtras, IcoBorrar, IcoEstrella } from "../lib/ui/iconos";
+  import Titulo from "../lib/ui/Titulo.svelte";
+  import { IcoAgendar, IcoAgregar, IcoAtras, IcoBorrar, IcoEquipo, IcoEstrella, IcoRentas } from "../lib/ui/iconos";
 
   const id = $derived(nav.actual.partes[1] ?? "");
   const hoy = fechaLocalISO();
@@ -99,18 +100,15 @@
 </script>
 
 {#if !id}
-  <header class="cabeza">
-    <h1>Rentas de equipo</h1>
-    <div class="acciones">
-      <a class="btn btn-primario" href="#/rentas/nueva"><IcoAgregar aria-hidden="true" />Nueva renta</a>
-      <a class="btn btn-secundario" href="#/ajustes?seccion=equipo">Mi equipo</a>
-    </div>
-  </header>
+  <Titulo Ico={IcoRentas} titulo="Rentas de equipo">
+    {#snippet sub()}{plural(rentas.length, verPasadas ? "renta pasada" : "renta próxima", verPasadas ? "rentas pasadas" : "rentas próximas")}{/snippet}
+    <a class="btn btn-primario" href="#/rentas/nueva"><IcoAgregar aria-hidden="true" />Nueva renta</a>
+    <a class="btn btn-secundario" href="#/ajustes?seccion=equipo"><IcoEquipo aria-hidden="true" />Mi equipo</a>
+  </Titulo>
   <div class="segmentado" role="group" aria-label="Qué rentas ver">
     <button type="button" aria-pressed={!verPasadas} onclick={() => (verPasadas = false)}>Próximas</button>
     <button type="button" aria-pressed={verPasadas} onclick={() => (verPasadas = true)}>Pasadas</button>
   </div>
-  <p class="tenue pequeno conteo">{plural(rentas.length, "renta", "rentas")}</p>
   {#if rentas.length === 0}
     <div class="vacio">
       <strong>{verPasadas ? "No hay rentas pasadas." : "No hay rentas próximas."}</strong>
@@ -122,10 +120,17 @@
       {#each rentas as re (re.id)}
         {@const nota = notaDe(re.id)}
         <li>
-          <a class="renta" href="#/rentas/{re.id}">
-            <span class="fecha"><span class="num">{fechaMini(re.fecha)}</span><span class="tenue mini">{relativo(re.fecha)}</span></span>
-            <span class="info"><strong>{re.cliente}</strong><span class="tenue pequeno">{equipoTexto(re.equipo, almacen.estado.inventario)}</span></span>
-            <span class="total"><span class="num">{dinero(re.total)}</span>{#if nota}<span class="tenue mini">Nota {nota.folio}</span>{/if}</span>
+          <a class="renta tarjeta" href="#/rentas/{re.id}">
+            <span class="fecha-bloque" class:pasada={re.fecha < hoy}>
+              <span class="fecha-dia num">{Number(re.fecha.slice(8, 10)) || "?"}</span>
+              <span class="fecha-mes">{(MESES[Number(re.fecha.slice(5, 7)) - 1] || "").slice(0, 3)}</span>
+            </span>
+            <span class="info">
+              <strong>{re.cliente}</strong>
+              <span class="tenue pequeno equipo-texto">{equipoTexto(re.equipo, almacen.estado.inventario)}</span>
+              <span class="tenue mini">{relativo(re.fecha)}{re.horaInicio ? ` · ${re.horaInicio} a ${re.horaFin || ""}` : ""}</span>
+            </span>
+            <span class="total"><span class="num">{dinero(re.total)}</span>{#if nota}<span class="chip tono-naranja">Nota {nota.folio}</span>{/if}</span>
           </a>
         </li>
       {/each}
@@ -133,8 +138,8 @@
   {/if}
 
   {#if almacen.estado.perfilesClientesRenta.length}
-    <section class="perfiles" aria-labelledby="t-perfiles">
-      <h2 id="t-perfiles">Clientes frecuentes</h2>
+    <section class="perfiles tarjeta" aria-labelledby="t-perfiles">
+      <h2 id="t-perfiles" class="con-icono"><span class="insignia chica tono-ambar" aria-hidden="true"><IcoEstrella /></span>Clientes frecuentes</h2>
       <ul>
         {#each almacen.estado.perfilesClientesRenta as p (p.id)}
           <li>
@@ -153,7 +158,7 @@
     <div class="frecuentes" role="group" aria-label="Clientes frecuentes">
       <span class="etiqueta">Clientes frecuentes:</span>
       {#each almacen.estado.perfilesClientesRenta as p (p.id)}
-        <button type="button" class="btn btn-secundario btn-chico" onclick={() => cargarPerfil(p)}><IcoEstrella aria-hidden="true" />{p.cliente}</button>
+        <button type="button" class="btn btn-suave btn-chico tono-ambar" onclick={() => cargarPerfil(p)}><IcoEstrella aria-hidden="true" />{p.cliente}</button>
       {/each}
     </div>
   {/if}
@@ -175,7 +180,7 @@
     </div>
 
     <fieldset>
-      <legend>Equipo</legend>
+      <legend><span class="insignia chica" aria-hidden="true"><IcoEquipo /></span>Equipo</legend>
       <table class="tabla equipo">
         <thead><tr><th>Equipo</th><th>Libres ese día</th><th>Cantidad</th><th>Precio c/u ($)</th></tr></thead>
         <tbody>
@@ -183,7 +188,7 @@
             {@const d = disp[eq.id]}
             <tr>
               <td>{eq.nombre}</td>
-              <td class="num"><span class="estado" class:estado-error={(d?.disponible ?? 0) === 0} class:estado-ok={(d?.disponible ?? 0) > 0}>{d?.disponible ?? eq.total} de {eq.total}</span></td>
+              <td class="num"><span class="chip" class:tono-rosa={(d?.disponible ?? 0) === 0} class:tono-verde={(d?.disponible ?? 0) > 0}>{d?.disponible ?? eq.total} de {eq.total}</span></td>
               <td><label class="sr" for="re-c-{eq.id}">Cantidad de {eq.nombre}</label><input id="re-c-{eq.id}" class="entrada entrada-chica num" type="number" inputmode="numeric" min="0" max={d?.disponible ?? eq.total} value={r.equipo[eq.id] ?? 0} oninput={(e) => cambiarCantidad(eq.id, (e.currentTarget as HTMLInputElement).value)} /></td>
               <td><label class="sr" for="re-p-{eq.id}">Precio de {eq.nombre}</label><input id="re-p-{eq.id}" class="entrada entrada-chica num" type="number" inputmode="decimal" min="0" step="any" value={r.preciosEquipo?.[eq.id] ?? ""} oninput={(e) => cambiarPrecio(eq.id, (e.currentTarget as HTMLInputElement).value)} /></td>
             </tr>
@@ -218,29 +223,37 @@
 {/if}
 
 <style>
-  .cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md); margin-bottom: var(--space-lg); }
-  .conteo { margin: var(--space-sm) 0; }
-  .lista { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); }
-  .renta { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; padding: var(--space-sm) 0; border-bottom: 1px solid var(--color-rule); color: inherit; text-decoration: none; }
-  @media (hover: hover) { .renta:hover strong { text-decoration: underline; } }
-  .fecha, .info, .total { display: grid; min-width: 0; }
-  .total { justify-items: end; font-weight: 600; }
-  .perfiles { margin-top: var(--space-xl); display: grid; gap: var(--space-sm); }
-  .perfiles ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); }
-  .perfiles li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding: var(--space-2xs) 0; border-bottom: 1px solid var(--color-rule); }
+  .segmentado { margin-bottom: var(--space-md); }
+  .lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: var(--space-sm); }
+  .renta { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; padding: var(--space-md); height: 100%; }
+  .fecha-bloque { display: grid; justify-items: center; align-content: center; width: 56px; height: 60px; border-radius: 12px; background: var(--azul-suave); color: var(--azul-fuerte); line-height: 1.05; }
+  .fecha-bloque.pasada { background: var(--color-paper-2); color: var(--color-ink-2); }
+  .fecha-dia { font-size: var(--text-xl); font-weight: 800; }
+  .fecha-mes { font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  .info, .total { display: grid; gap: var(--space-3xs); min-width: 0; }
+  .equipo-texto { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+  .total { justify-items: end; font-weight: 800; font-size: var(--text-lg); }
+  .perfiles { margin-top: var(--space-xl); display: grid; gap: var(--space-sm); padding: var(--space-md) var(--space-lg); }
+  .con-icono { display: flex; align-items: center; gap: var(--space-xs); }
+  .perfiles ul { list-style: none; margin: 0; padding: 0; }
+  .perfiles li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding: var(--space-2xs) 0; border-bottom: 1px solid var(--color-line); }
+  .perfiles li:last-child { border-bottom: 0; }
   .volver { margin-left: calc(-1 * var(--space-sm)); margin-bottom: var(--space-xs); }
   h1 { margin-bottom: var(--space-md); }
   .frecuentes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); margin-bottom: var(--space-lg); }
   .formulario { display: grid; gap: var(--space-lg); }
-  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--space-sm); }
-  legend { font-size: var(--text-lg); font-weight: 700; padding: 0; margin-bottom: var(--space-sm); }
+  .formulario { gap: var(--space-md); }
+  .formulario > .rejilla, fieldset { margin: 0; padding: var(--space-lg); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); min-width: 0; }
+  fieldset { display: grid; gap: var(--space-sm); }
+  legend { float: left; width: 100%; display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-lg); font-weight: 700; padding: 0; }
   .equipo td { vertical-align: middle; }
   .equipo input { max-width: 7rem; }
   .barra { position: sticky; bottom: 0; z-index: var(--z-raised); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs); padding: var(--space-sm) 0; background: var(--color-paper); border-top: 1px solid var(--color-rule); }
   @media (max-width: 60rem) { .barra { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); } }
   @media (max-width: 40rem) {
-    .cabeza .acciones { width: 100%; }
-    .cabeza .acciones .btn { flex: 1 1 auto; }
+    .renta { gap: var(--space-sm); padding: var(--space-sm); }
+    .formulario > .rejilla, fieldset { padding: var(--space-md); margin-inline: calc(-1 * var(--space-2xs)); }
+    .perfiles { padding: var(--space-md); }
     .equipo thead { display: none; }
     .equipo tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-sm); padding: var(--space-xs) 0; border-bottom: 1px solid var(--color-rule); }
     .equipo td { display: block; padding: 0; border: 0; }

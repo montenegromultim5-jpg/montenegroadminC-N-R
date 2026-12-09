@@ -18,6 +18,10 @@
   --color-ink-2: #3f4b5c;
   --color-muted: #6b7681;
   --color-rule: #d7dde4;
+  --color-line: #e3e8ee;
+  --color-borde: #cdd5de;
+  --color-borde-campo: #828c98;
+  --color-card: #ffffff;
 
   /* Turquesa de la marca: señal, no relleno */
   --color-accent: #04afcb;
@@ -34,6 +38,20 @@
   --color-warn: #97570d;
   --color-warn-weak: #fcedcd;
 
+  /* Un color para cada tipo de cosa. Relleno (lleva texto marino encima), fuerte (texto sobre blanco o suave) y suave (fondo).
+     Contratos turquesa, cobros y deudas rosa, pagos verde, sesiones y calendario violeta, notas naranja, rentas azul,
+     costos ámbar, ajustes gris. Todos los pares pasan 4.5:1. */
+  --turquesa: #04afcb; --turquesa-fuerte: #07657d; --turquesa-suave: #d6f3f9;
+  --rosa: #f43f5e; --rosa-fuerte: #be123c; --rosa-suave: #ffe4e8;
+  --verde: #22c55e; --verde-fuerte: #166534; --verde-suave: #dcfce7;
+  --violeta: #a78bfa; --violeta-fuerte: #6d28d9; --violeta-suave: #ede9fe;
+  --naranja: #fb923c; --naranja-fuerte: #9a3412; --naranja-suave: #ffedd5;
+  --azul: #60a5fa; --azul-fuerte: #1d4ed8; --azul-suave: #dbeafe;
+  --ambar: #fbbf24; --ambar-fuerte: #92400e; --ambar-suave: #fef3c7;
+  --gris: #94a3b8; --gris-fuerte: #334155; --gris-suave: #e2e8f0;
+  /* El tono de la sección donde estás; cada pantalla lo cambia con una clase .tono-* */
+  --tono: var(--turquesa); --tono-fuerte: var(--turquesa-fuerte); --tono-suave: var(--turquesa-suave);
+
   /* Documentos impresos (contrato y nota 10x15): tinta y papel puros de imprenta */
   --print-paper: #ffffff;
   --print-ink: #121b28;
@@ -48,8 +66,10 @@
   --font-print: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --display-weight: 700;
 
-  --radius-card: 12px; --radius-control: 8px; --radius-small: 6px; --radius-pill: 999px;
-  --rule-hair: 1px; --shadow-card: none;
+  --radius-card: 14px; --radius-control: 10px; --radius-small: 6px; --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-card: 0 1px 2px #0d1a2c0d, 0 2px 6px #0d1a2c0a;
+  --shadow-card-hover: 0 2px 4px #0d1a2c12, 0 10px 24px #0d1a2c14;
   --shadow-overlay: 0 1px 2px #10161f14, 0 12px 32px #10161f24;
   --tracking-display: -0.015em;
 

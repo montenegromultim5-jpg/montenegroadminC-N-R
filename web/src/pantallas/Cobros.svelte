@@ -11,7 +11,9 @@
   import Dialogo from "../lib/ui/Dialogo.svelte";
   import DeudaDialogo from "./DeudaDialogo.svelte";
   import Personas from "./Personas.svelte";
-  import { IcoAgregar, IcoMensaje } from "../lib/ui/iconos";
+  import Titulo from "../lib/ui/Titulo.svelte";
+  import { TONO, avance, claseTono } from "../lib/ui/tonos";
+  import { IcoAgregar, IcoCobros, IcoMensaje, IcoPersonas } from "../lib/ui/iconos";
 
   const FILTROS = [
     { id: "todo", nombre: "Todo" },
@@ -87,16 +89,11 @@
 {#if vista === "personas"}
   <Personas />
 {:else}
-  <header class="cabeza">
-    <div>
-      <h1>Cobros</h1>
-      <p class="tenue">Te deben <strong class="num total">{dinero(total)}</strong>{filtro === "todo" ? "" : ` en ${FILTROS.find((x) => x.id === filtro)?.nombre.toLowerCase()}`}.</p>
-    </div>
-    <div class="acciones">
-      <button type="button" class="btn btn-primario" onclick={() => (dialogoDeuda = true)}><IcoAgregar aria-hidden="true" />Anotar deuda</button>
-      <a class="btn btn-secundario" href="#/cobros?vista=personas">Personas y su historial</a>
-    </div>
-  </header>
+  <Titulo Ico={IcoCobros} titulo="Cobros">
+    {#snippet sub()}Te deben <strong class="num debe total">{dinero(total)}</strong>{filtro === "todo" ? "" : ` en ${FILTROS.find((x) => x.id === filtro)?.nombre.toLowerCase()}`}{visibles.length ? `, ${plural(visibles.length, "saldo pendiente", "saldos pendientes")}` : ""}.{/snippet}
+    <button type="button" class="btn btn-primario" onclick={() => (dialogoDeuda = true)}><IcoAgregar aria-hidden="true" />Anotar deuda</button>
+    <a class="btn btn-secundario" href="#/cobros?vista=personas"><IcoPersonas aria-hidden="true" />Personas</a>
+  </Titulo>
 
   <div class="segmentado" role="group" aria-label="Filtrar cobros">
     {#each FILTROS as f (f.id)}
@@ -111,21 +108,23 @@
       <button type="button" class="btn btn-secundario" onclick={() => (dialogoDeuda = true)}>Anotar una deuda</button>
     </div>
   {:else}
-    <p class="tenue pequeno conteo">{plural(visibles.length, "saldo pendiente", "saldos pendientes")}</p>
     <ul class="cobros">
       {#each visibles as c (c.id)}
-        <li class="cobro">
+        <li class="cobro tarjeta franja {claseTono(TONO[c.origen])}">
           <button type="button" class="cobro-info" onclick={() => abrir(c)}>
             <span class="quien">{c.quien}</span>
-            <span class="concepto tenue">{nombreOrigen[c.origen]}: {c.concepto}, {fechaCorta(c.fecha)}</span>
-            <span class="pagado tenue pequeno num">Pagó {dinero(c.pagado)} de {dinero(c.total)}</span>
+            <span class="concepto"><span class="chip">{nombreOrigen[c.origen]}</span><span class="tenue">{c.concepto}, {fechaCorta(c.fecha)}</span></span>
           </button>
           <div class="monto">
-            <strong class="num">{dinero(c.resta)}</strong>
-            {#if c.recargo > 0}<span class="estado estado-error num">+{dinero(c.recargo)} de recargo</span>{/if}
+            <strong class="num debe">{dinero(c.resta)}</strong>
+            {#if c.recargo > 0}<span class="chip tono-rosa num">+{dinero(c.recargo)} de recargo</span>{/if}
           </div>
-          <div class="acciones acc">
-            <button type="button" class="btn btn-secundario btn-chico" onclick={() => abrirPago(c)}>Registrar pago</button>
+          <div class="avance">
+            <span class="progreso" style:--avance={avance(c.pagado, c.total)}><span></span></span>
+            <span class="mini tenue num">Pagó {dinero(c.pagado)} de {dinero(c.total)}</span>
+          </div>
+          <div class="acciones acc tono-verde">
+            <button type="button" class="btn btn-suave btn-chico" onclick={() => abrirPago(c)}><IcoAgregar aria-hidden="true" />Registrar pago</button>
             <button type="button" class="btn btn-texto btn-chico" onclick={() => recordar(c)} aria-label="Recordar a {c.quien} por WhatsApp"><IcoMensaje aria-hidden="true" />Recordar</button>
           </div>
         </li>
@@ -154,30 +153,30 @@
   {/if}
   {#snippet pie()}
     <button type="button" class="btn btn-secundario" onclick={() => (cobrando = null)}>Cancelar</button>
-    <button type="button" class="btn btn-primario" onclick={guardarPago}>Guardar pago</button>
+    <button type="button" class="btn btn-primario tono-verde" onclick={guardarPago}>Guardar pago</button>
   {/snippet}
 </Dialogo>
 
 <DeudaDialogo abierto={dialogoDeuda} alCerrar={() => (dialogoDeuda = false)} />
 
 <style>
-  .cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-md); margin-bottom: var(--space-lg); }
-  .total { color: var(--color-ink); font-size: var(--text-lg); }
-  .conteo { margin: var(--space-md) 0 var(--space-xs); }
+  .total { font-size: var(--text-lg); }
   .espacio { margin-top: var(--space-lg); }
-  .cobros { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); }
-  .cobro { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-sm) var(--space-lg); align-items: center; padding: var(--space-sm) 0; border-bottom: 1px solid var(--color-rule); }
-  .cobro-info { display: grid; gap: var(--space-3xs); padding: 0; border: 0; background: transparent; text-align: left; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
-  .quien { font-weight: 600; }
+  .segmentado { margin-bottom: var(--space-md); }
+  .cobros { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: var(--space-sm); }
+  .cobro { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-sm) var(--space-md); align-content: start; padding: var(--space-md) var(--space-md) var(--space-sm) var(--space-lg); }
+  .cobro-info { display: grid; gap: var(--space-2xs); padding: 0; border: 0; background: transparent; text-align: left; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+  .quien { font-weight: 700; font-size: var(--text-md); }
   @media (hover: hover) { .cobro-info:hover .quien { text-decoration: underline; } }
-  .concepto { font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .monto { display: grid; justify-items: end; gap: var(--space-3xs); font-size: var(--text-lg); }
+  .concepto { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); min-width: 0; }
+  .concepto .tenue { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .monto { display: grid; justify-items: end; align-content: start; gap: var(--space-2xs); font-size: var(--text-xl); font-weight: 800; }
+  .avance { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); }
+  .acc { grid-column: 1 / -1; padding-top: var(--space-xs); border-top: 1px solid var(--color-line); }
   .todo { justify-self: start; }
   @media (max-width: 40rem) {
-    .cabeza .acciones { width: 100%; }
-    .cabeza .acciones .btn { flex: 1 1 auto; }
-    .cobro { grid-template-columns: minmax(0, 1fr) auto; }
-    .acc { grid-column: 1 / -1; }
+    .cobro { padding: var(--space-sm) var(--space-sm) var(--space-xs) var(--space-md); }
+    .monto { font-size: var(--text-lg); }
     .acc .btn { flex: 1 1 auto; }
   }
 </style>

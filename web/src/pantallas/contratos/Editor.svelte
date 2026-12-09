@@ -12,7 +12,7 @@
   import Dialogo from "../../lib/ui/Dialogo.svelte";
   import ContratoDoc from "../../impresion/ContratoDoc.svelte";
   import { imprimir } from "../../impresion/imprimir.svelte";
-  import { IcoAgregar, IcoAtras, IcoBorrar, IcoVer } from "../../lib/ui/iconos";
+  import { IcoAgregar, IcoAtras, IcoBorrar, IcoDinero, IcoEquipo, IcoLugar, IcoPaquetes, IcoPersonas, IcoReloj, IcoSesion, IcoVer } from "../../lib/ui/iconos";
   import EditorPuntos from "../../lib/ui/EditorPuntos.svelte";
 
   let { id, fecha = "" }: { id: string; fecha?: string } = $props();
@@ -103,7 +103,7 @@
 
 <form class="formulario" onsubmit={(e) => { e.preventDefault(); guardar(); }} novalidate>
   <fieldset>
-    <legend>Cliente</legend>
+    <legend><span class="insignia chica tono-turquesa" aria-hidden="true"><IcoPersonas /></span>Cliente</legend>
     <div class="rejilla">
       <div class="campo">
         <label for="ed-cliente">Nombre</label>
@@ -124,7 +124,7 @@
   </fieldset>
 
   <fieldset>
-    <legend>Evento</legend>
+    <legend><span class="insignia chica tono-turquesa" aria-hidden="true"><IcoLugar /></span>Evento</legend>
     <div class="rejilla">
       <div class="campo">
         <label for="ed-fecha">Fecha del evento</label>
@@ -159,7 +159,7 @@
   </fieldset>
 
   <fieldset>
-    <legend>Horario</legend>
+    <legend><span class="insignia chica tono-ambar" aria-hidden="true"><IcoReloj /></span>Horario</legend>
     <div class="segmentado" role="group" aria-label="Cómo va el horario en el contrato">
       <button type="button" aria-pressed={(b.modoHorario || "bloques") === "bloques"} onclick={() => (b.modoHorario = "bloques")}>Por bloques</button>
       <button type="button" aria-pressed={b.modoHorario === "vacio"} onclick={() => (b.modoHorario = "vacio")}>Espacio en blanco</button>
@@ -191,7 +191,7 @@
   </fieldset>
 
   <fieldset>
-    <legend>Paquete y lo que incluye</legend>
+    <legend><span class="insignia chica tono-violeta" aria-hidden="true"><IcoPaquetes /></span>Paquete y lo que incluye</legend>
     <div class="campo">
       <label for="ed-paq">Paquete</label>
       <select id="ed-paq" class="entrada" bind:value={b.paqueteId} onchange={elegirPaquete}>
@@ -210,7 +210,7 @@
   </fieldset>
 
   <fieldset id="ed-equipo">
-    <legend>Equipo que se aparta ese día</legend>
+    <legend><span class="insignia chica tono-azul" aria-hidden="true"><IcoEquipo /></span>Equipo que se aparta ese día</legend>
     <div class="equipo">
       {#each almacen.estado.inventario as eq (eq.id)}
         {@const d = disp[eq.id]}
@@ -226,7 +226,7 @@
   </fieldset>
 
   <fieldset>
-    <legend>Precio</legend>
+    <legend><span class="insignia chica tono-verde" aria-hidden="true"><IcoDinero /></span>Precio</legend>
     <div class="rejilla">
       <div class="campo">
         <label for="ed-total">Total del contrato ($)</label>
@@ -251,7 +251,7 @@
   </fieldset>
 
   <fieldset>
-    <legend>Sesión de fotos (opcional)</legend>
+    <legend><span class="insignia chica tono-violeta" aria-hidden="true"><IcoSesion /></span>Sesión de fotos (opcional)</legend>
     <div class="rejilla">
       <div class="campo"><label for="ed-sf">Fecha</label><input id="ed-sf" class="entrada" type="date" bind:value={b.fechaSesion} /></div>
       <div class="campo"><label for="ed-sh">Hora</label><input id="ed-sh" class="entrada" type="time" bind:value={b.horaSesion} /></div>
@@ -279,8 +279,9 @@
   .volver { margin-left: calc(-1 * var(--space-sm)); margin-bottom: var(--space-xs); }
   h1 { margin-bottom: var(--space-lg); }
   .formulario { display: grid; gap: var(--space-lg); }
-  fieldset { margin: 0; padding: 0 0 var(--space-lg); border: 0; border-bottom: 1px solid var(--color-rule); display: grid; gap: var(--space-md); min-width: 0; }
-  legend { font-size: var(--text-lg); font-weight: 700; padding: 0; margin-bottom: var(--space-md); }
+  .formulario { gap: var(--space-md); }
+  fieldset { margin: 0; padding: var(--space-lg); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); display: grid; gap: var(--space-md); min-width: 0; }
+  legend { float: left; width: 100%; display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-lg); font-weight: 700; padding: 0; }
   .bloques { display: grid; gap: var(--space-sm); }
   .bloque { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 3rem auto; gap: var(--space-sm); align-items: end; }
   .duracion { padding-bottom: var(--space-sm); color: var(--color-ink-2); font-size: var(--text-sm); }
@@ -289,7 +290,7 @@
   .ayuda.aviso { color: var(--color-warn); }
   .equipo { display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
   .nota-pagos { align-self: center; }
-  .barra { position: sticky; bottom: 0; z-index: var(--z-raised); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs); padding: var(--space-sm) 0; background: var(--color-paper); border-top: 1px solid var(--color-rule); }
+  .barra { position: sticky; bottom: 0; z-index: var(--z-raised); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs); padding: var(--space-sm) 0; background: var(--color-paper); border-top: 1px solid var(--color-line); }
   .previa { overflow: auto; background: var(--color-paper-3); padding: var(--space-md); border-radius: var(--radius-control); }
   .hoja-escalada { width: 199.9mm; padding: 8mm; background: var(--print-paper); zoom: 0.62; margin: 0 auto; }
 
@@ -297,6 +298,7 @@
     .barra { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
   }
   @media (max-width: 40rem) {
+    fieldset { padding: var(--space-md); margin-inline: calc(-1 * var(--space-2xs)); }
     .bloque { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
     .bloque .campo:first-child { grid-column: 1 / -1; }
     .bloque .duracion { display: none; }

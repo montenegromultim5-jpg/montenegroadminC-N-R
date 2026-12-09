@@ -9,7 +9,9 @@
   import { cambiarQuery, ir, nav } from "../lib/ruta.svelte";
   import ContratoAnterior from "./contratos/ContratoAnterior.svelte";
   import SesionDialogo from "./SesionDialogo.svelte";
-  import { IcoAnterior, IcoLugar, IcoSiguiente } from "../lib/ui/iconos";
+  import Titulo from "../lib/ui/Titulo.svelte";
+  import { TONO, claseTono } from "../lib/ui/tonos";
+  import { IcoAnterior, IcoAnteriorContrato, IcoCalendario, IcoContratos, IcoLugar, IcoRentas, IcoSesion, IcoSiguiente } from "../lib/ui/iconos";
 
   const hoy = fechaLocalISO();
   const dia = $derived(nav.actual.query.dia || hoy);
@@ -80,18 +82,18 @@
   });
 </script>
 
-<header class="cabeza">
-  <h1>Calendario</h1>
+<Titulo Ico={IcoCalendario} titulo="Calendario">
+  {#snippet sub()}{delMes.length ? `${delMes.length} ${delMes.length === 1 ? "cita" : "citas"} en ${nombreMes(mes).split(" ")[0]}` : `Nada agendado en ${nombreMes(mes).split(" ")[0]}`}{/snippet}
   <div class="mes-nav">
     <button type="button" class="btn btn-icono btn-secundario" aria-label="Mes anterior" onclick={() => moverMes(-1)}><IcoAnterior /></button>
     <span class="mes" aria-live="polite">{nombreMes(mes)}</span>
     <button type="button" class="btn btn-icono btn-secundario" aria-label="Mes siguiente" onclick={() => moverMes(1)}><IcoSiguiente /></button>
-    <button type="button" class="btn btn-texto" onclick={() => elegir(hoy)}>Hoy</button>
+    <button type="button" class="btn btn-suave" onclick={() => elegir(hoy)}>Hoy</button>
   </div>
-</header>
+</Titulo>
 
 <div class="columnas">
-  <section aria-label="Mes de {nombreMes(mes)}">
+  <section class="tarjeta mes-tarjeta" aria-label="Mes de {nombreMes(mes)}">
     <div class="rejilla-mes" role="grid" aria-label={nombreMes(mes)}>
       <div class="semana" role="row">
         {#each DIAS_CORTOS as d (d)}<span class="dia-semana" role="columnheader">{d}</span>{/each}
@@ -115,9 +117,9 @@
                 <span class="num">{c.n}</span>
                 {#if c.total}
                   <span class="marcas" aria-hidden="true">
-                    {#if c.tipos.has("evento")}<span class="marca evento"></span>{/if}
-                    {#if c.tipos.has("sesion")}<span class="marca sesion"></span>{/if}
-                    {#if c.tipos.has("renta")}<span class="marca renta"></span>{/if}
+                    {#if c.tipos.has("evento")}<span class="marca tono-turquesa"></span>{/if}
+                    {#if c.tipos.has("sesion")}<span class="marca tono-violeta"></span>{/if}
+                    {#if c.tipos.has("renta")}<span class="marca tono-azul"></span>{/if}
                   </span>
                 {/if}
               </button>
@@ -128,10 +130,10 @@
         </div>
       {/each}
     </div>
-    <p class="leyenda pequeno tenue">
-      <span><span class="marca evento"></span>Evento</span>
-      <span><span class="marca sesion"></span>Sesión</span>
-      <span><span class="marca renta"></span>Renta</span>
+    <p class="leyenda">
+      <span class="chip punto tono-turquesa">Evento</span>
+      <span class="chip punto tono-violeta">Sesión</span>
+      <span class="chip punto tono-azul">Renta</span>
     </p>
   </section>
 
@@ -142,11 +144,13 @@
     {:else}
       <ul class="citas">
         {#each delDia as c (c.tipo + c.id)}
-          <li>
+          <li class="tarjeta franja {claseTono(TONO[c.tipo])}">
             <button type="button" class="cita" onclick={() => abrir(c)}>
-              <span class="estado" class:estado-marca={c.tipo === "evento"} class:estado-ok={c.tipo === "sesion"} class:estado-aviso={c.tipo === "renta"}>{nombreTipo[c.tipo]}</span>
               <span class="cita-texto"><strong>{c.titulo}</strong><span class="tenue pequeno">{c.hora ? `${c.hora} hrs, ` : ""}{c.detalle}</span></span>
-              {#if c.saldo > 0}<span class="estado estado-aviso num">Falta {dinero(c.saldo)}</span>{/if}
+              <span class="cita-marcas">
+                <span class="chip">{nombreTipo[c.tipo]}</span>
+                {#if c.saldo > 0}<span class="chip tono-rosa num">Falta {dinero(c.saldo)}</span>{/if}
+              </span>
             </button>
             {#if c.lugar || c.mapsUrl}
               <button type="button" class="btn btn-texto btn-chico" onclick={() => abrirExterno(urlMaps(c.mapsUrl, c.lugar))}><IcoLugar aria-hidden="true" />{c.lugar || "Ubicación"}</button>
@@ -155,13 +159,13 @@
         {/each}
       </ul>
     {/if}
-    <div class="agendar">
+    <div class="agendar tarjeta">
       <p class="etiqueta">Agendar este día</p>
-      <div class="acciones">
-        <a class="btn btn-secundario btn-chico" href="#/contratos/nuevo?fecha={dia}">Nuevo contrato</a>
-        <button type="button" class="btn btn-secundario btn-chico" onclick={() => { sesionEditar = null; sesionAbierta = true; }}>Sesión de fotos</button>
-        <button type="button" class="btn btn-secundario btn-chico" onclick={() => (anteriorAbierto = true)}>Contrato anterior</button>
-        <a class="btn btn-secundario btn-chico" href="#/rentas/nueva?fecha={dia}">Renta de equipo</a>
+      <div class="opciones">
+        <a class="btn btn-suave tono-turquesa" href="#/contratos/nuevo?fecha={dia}"><IcoContratos aria-hidden="true" />Nuevo contrato</a>
+        <button type="button" class="btn btn-suave tono-violeta" onclick={() => { sesionEditar = null; sesionAbierta = true; }}><IcoSesion aria-hidden="true" />Sesión de fotos</button>
+        <button type="button" class="btn btn-suave tono-turquesa" onclick={() => (anteriorAbierto = true)}><IcoAnteriorContrato aria-hidden="true" />Contrato anterior</button>
+        <a class="btn btn-suave tono-azul" href="#/rentas/nueva?fecha={dia}"><IcoRentas aria-hidden="true" />Renta de equipo</a>
       </div>
     </div>
 
@@ -169,7 +173,7 @@
       <h2 class="titulo-mes">Todo {nombreMes(mes).split(" ")[0]}</h2>
       <ul class="lista-mes">
         {#each delMes as c (c.tipo + c.id)}
-          <li><button type="button" onclick={() => elegir(c.fecha)}><span class="num">{Number(c.fecha.slice(8))}</span><span>{nombreTipo[c.tipo]}: {c.titulo}</span></button></li>
+          <li><button type="button" class={claseTono(TONO[c.tipo])} onclick={() => elegir(c.fecha)}><span class="num">{Number(c.fecha.slice(8))}</span><span class="chip punto">{nombreTipo[c.tipo]}</span><span class="mes-titulo">{c.titulo}</span></button></li>
         {/each}
       </ul>
     {/if}
@@ -180,41 +184,46 @@
 <ContratoAnterior abierto={anteriorAbierto} fecha={dia} alCerrar={() => (anteriorAbierto = false)} />
 
 <style>
-  .cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md); margin-bottom: var(--space-lg); }
   .mes-nav { display: flex; align-items: center; gap: var(--space-xs); }
+  .mes-nav .btn { flex: 0 0 auto; }
   .mes { min-width: 10rem; text-align: center; font-weight: 700; font-size: var(--text-lg); }
-  .columnas { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--space-xl); align-items: start; }
+  .columnas { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
+  .mes-tarjeta { padding: var(--space-md); }
   .rejilla-mes { display: grid; gap: var(--space-2xs); }
   .semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2xs); }
-  .dia-semana { text-align: center; font-size: var(--text-xs); font-weight: 600; color: var(--color-ink-2); padding: var(--space-2xs) 0; }
-  .dia { aspect-ratio: 1 / 0.86; display: grid; align-content: center; justify-items: center; gap: var(--space-2xs); border: 1px solid transparent; border-radius: var(--radius-control); background: var(--color-paper-2); color: var(--color-ink); font: inherit; font-weight: 600; cursor: pointer; min-height: var(--hit); }
-  @media (hover: hover) { .dia:hover { background: var(--color-paper-3); } }
+  .dia-semana { text-align: center; font-size: var(--text-xs); font-weight: 700; color: var(--color-ink-2); padding: var(--space-2xs) 0; text-transform: uppercase; letter-spacing: 0.04em; }
+  .dia { aspect-ratio: 1 / 0.86; display: grid; align-content: center; justify-items: center; gap: var(--space-2xs); border: 2px solid transparent; border-radius: var(--radius-control); background: var(--color-paper); color: var(--color-ink); font: inherit; font-weight: 700; cursor: pointer; min-height: var(--hit); transition: background-color var(--dur-micro) var(--ease-out); }
+  @media (hover: hover) { .dia:hover { background: var(--violeta-suave); } }
   .dia.hoy { border-color: var(--color-ink); }
-  .dia[aria-selected="true"] { background: var(--color-accent-weak); border-color: var(--color-accent-strong); }
+  .dia[aria-selected="true"] { background: var(--violeta); color: var(--color-accent-ink); border-color: var(--violeta); }
+  .dia[aria-selected="true"].hoy { border-color: var(--color-ink); }
   .vacio-dia { background: transparent; cursor: default; }
-  .marcas { display: flex; gap: var(--space-3xs); }
-  .marca { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
-  .marca.evento { background: var(--color-accent-strong); }
-  .marca.sesion { background: var(--color-success); border-radius: 2px; }
-  .marca.renta { background: var(--color-warn); transform: rotate(45deg); border-radius: 1px; }
-  .leyenda { display: flex; gap: var(--space-md); margin-top: var(--space-sm); }
-  .leyenda > span { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+  .marcas { display: flex; gap: 3px; }
+  .marca { display: inline-block; width: 12px; height: 5px; border-radius: var(--radius-pill); background: var(--tono); }
+  .dia[aria-selected="true"] .marca { background: var(--color-card); box-shadow: inset 0 0 0 1.5px var(--tono-fuerte); }
+  .leyenda { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-md); }
   .dia-panel { display: grid; gap: var(--space-md); }
-  .citas { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); }
-  .citas li { border-bottom: 1px solid var(--color-rule); padding: var(--space-xs) 0; display: grid; }
-  .cita { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-sm); align-items: start; padding: var(--space-2xs) 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .citas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
+  .citas li { display: grid; padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md); }
+  .cita { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-sm); align-items: start; padding: var(--space-2xs) 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .cita-texto { display: grid; }
+  .cita-marcas { display: grid; justify-items: end; gap: var(--space-2xs); }
   @media (hover: hover) { .cita:hover strong { text-decoration: underline; } }
-  .agendar { display: grid; gap: var(--space-xs); padding: var(--space-md); background: var(--color-paper-2); border-radius: var(--radius-card); }
+  .agendar { display: grid; gap: var(--space-sm); padding: var(--space-md); }
+  .opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); }
+  .opciones .btn { justify-content: flex-start; white-space: normal; text-align: left; line-height: 1.2; }
   .titulo-mes { margin-top: var(--space-sm); }
-  .lista-mes { list-style: none; margin: 0; padding: 0; display: grid; }
-  .lista-mes button { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: var(--space-xs); width: 100%; padding: var(--space-2xs) 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
-  .lista-mes span:first-child { color: var(--color-ink-2); }
-  @media (hover: hover) { .lista-mes button:hover span:last-child { text-decoration: underline; } }
+  .lista-mes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3xs); }
+  .lista-mes button { display: grid; grid-template-columns: 2rem auto minmax(0, 1fr); align-items: center; gap: var(--space-xs); width: 100%; min-height: 36px; padding: var(--space-2xs) var(--space-xs); border: 0; border-radius: var(--radius-control); background: transparent; color: inherit; font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+  .lista-mes .num { font-weight: 800; color: var(--color-ink-2); }
+  .mes-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (hover: hover) { .lista-mes button:hover { background: var(--color-card); } }
   @media (max-width: 60rem) { .columnas { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 40rem) {
     .mes { min-width: 0; flex: 1; }
     .mes-nav { width: 100%; }
+    .mes-tarjeta { padding: var(--space-xs); margin-inline: calc(-1 * var(--space-2xs)); }
     .dia { aspect-ratio: 1; }
+    .marca { width: 8px; }
   }
 </style>

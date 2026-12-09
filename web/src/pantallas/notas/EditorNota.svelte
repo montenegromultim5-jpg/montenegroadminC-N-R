@@ -10,7 +10,7 @@
   import NotaDoc from "../../impresion/NotaDoc.svelte";
   import { descargarPdf, imprimir } from "../../impresion/imprimir.svelte";
   import { avisos } from "../../lib/ui/avisos.svelte";
-  import { IcoAgregar, IcoAtras, IcoBorrar, IcoDescargar, IcoImprimir, IcoPrioridad } from "../../lib/ui/iconos";
+  import { IcoAgregar, IcoAtras, IcoBorrar, IcoCobrado, IcoDescargar, IcoImprimir, IcoPersonas, IcoPrioridad, IcoProductos } from "../../lib/ui/iconos";
 
   let { id, rentaId = "" }: { id: string; rentaId?: string } = $props();
 
@@ -124,6 +124,8 @@
 
 <div class="columnas">
   <div class="formulario">
+    <section aria-labelledby="t-datos" class="bloque tarjeta">
+    <h2 id="t-datos" class="con-icono"><span class="insignia chica tono-turquesa" aria-hidden="true"><IcoPersonas /></span>Cliente y folio</h2>
     <div class="rejilla">
       <div class="campo"><label for="no-cliente">Cliente</label><input id="no-cliente" class="entrada" bind:value={n.cliente} placeholder="Mostrador" autocomplete="name" /></div>
       <div class="campo"><label for="no-tel">Teléfono</label><input id="no-tel" class="entrada" type="tel" inputmode="tel" bind:value={n.telefono} /></div>
@@ -140,12 +142,13 @@
         <span class="ayuda"></span>
       </div>
     </div>
+    </section>
 
-    <section aria-labelledby="t-productos" class="bloque">
-      <h2 id="t-productos">Productos</h2>
+    <section aria-labelledby="t-productos" class="bloque tarjeta">
+      <h2 id="t-productos" class="con-icono"><span class="insignia chica tono-naranja" aria-hidden="true"><IcoProductos /></span>Productos</h2>
       <div class="frecuentes" role="group" aria-label="Lo que más vendes">
         {#each almacen.estado.productosRemision as p (p.id)}
-          <button type="button" class="btn btn-secundario btn-chico" onclick={() => agregarProducto(p.nombre, p.precio)}><IcoAgregar aria-hidden="true" />{p.nombre} <span class="tenue num">{dinero(p.precio)}</span></button>
+          <button type="button" class="btn btn-suave btn-chico producto" onclick={() => agregarProducto(p.nombre, p.precio)}><IcoAgregar aria-hidden="true" />{p.nombre} <span class="num precio-chip">{dinero(p.precio)}</span></button>
         {/each}
       </div>
       {#if n.items.length}
@@ -169,8 +172,8 @@
       <button type="button" class="btn btn-texto btn-chico agregar" onclick={() => n.items.push({ cant: 1, desc: "", precio: 0 })}><IcoAgregar aria-hidden="true" />Agregar renglón</button>
     </section>
 
-    <section aria-labelledby="t-cobro" class="bloque">
-      <h2 id="t-cobro">Cobro</h2>
+    <section aria-labelledby="t-cobro" class="bloque tarjeta">
+      <h2 id="t-cobro" class="con-icono"><span class="insignia chica tono-verde" aria-hidden="true"><IcoCobrado /></span>Cobro</h2>
       <div class="rejilla">
         <div class="campo"><label for="no-desc">Descuento ($)</label><input id="no-desc" class="entrada num" type="number" inputmode="decimal" min="0" step="any" bind:value={n.descuento} /></div>
         <div class="campo"><label for="no-mot">Motivo del descuento</label><input id="no-mot" class="entrada" bind:value={n.motivoDescuento} /></div>
@@ -186,10 +189,10 @@
         <div><dt>Subtotal</dt><dd class="num">{dinero(t.subtotal)}</dd></div>
         {#if t.descuento > 0}<div><dt>Descuento</dt><dd class="num">-{dinero(t.descuento)}</dd></div>{/if}
         <div><dt>Total</dt><dd class="num">{dinero(t.total)}</dd></div>
-        <div class="resta"><dt>Resta</dt><dd class="num">{dinero(t.saldo)}</dd></div>
+        <div class="resta"><dt>Resta</dt><dd class="num" class:debe={t.saldo > 0} class:pagado-ok={t.saldo <= 0}>{dinero(t.saldo)}</dd></div>
       </dl>
       {#if t.saldo > 0 && num(n.anticipo) < t.total}
-        <button type="button" class="btn btn-texto btn-chico" onclick={() => (n.anticipo = t.total)}>Pagó todo</button>
+        <button type="button" class="btn btn-suave btn-chico tono-verde pago-todo" onclick={() => (n.anticipo = t.total)}>Pagó todo</button>
       {/if}
       <div class="campo"><label for="no-notas">Nota para el cliente</label><input id="no-notas" class="entrada" bind:value={n.notas} placeholder="Gracias por su preferencia" /></div>
       <label class="casilla"><input type="checkbox" checked={n.prioridad === "alta"} onchange={(e) => (n.prioridad = (e.currentTarget as HTMLInputElement).checked ? "alta" : "normal")} /><IcoPrioridad aria-hidden="true" />Prioridad alta</label>
@@ -226,8 +229,12 @@
   .volver { margin-left: calc(-1 * var(--space-sm)); margin-bottom: var(--space-xs); }
   .cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md); margin-bottom: var(--space-md); }
   .columnas { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-xl); align-items: start; margin-top: var(--space-md); }
-  .formulario { display: grid; gap: var(--space-xl); }
-  .bloque { display: grid; gap: var(--space-sm); }
+  .formulario { display: grid; gap: var(--space-md); }
+  .bloque { display: grid; gap: var(--space-sm); padding: var(--space-lg); }
+  .con-icono { display: flex; align-items: center; gap: var(--space-xs); }
+  .producto { font-weight: 600; }
+  .precio-chip { font-weight: 800; }
+  .pago-todo { justify-self: start; }
   .frecuentes { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
   .tabla-items td { vertical-align: middle; padding: var(--space-2xs) var(--space-xs); }
   .cant { width: 4.5rem; }
@@ -239,7 +246,8 @@
   .totales dt { color: var(--color-ink-2); }
   .totales dd { margin: 0; font-weight: 600; }
   .resta { font-size: var(--text-lg); }
-  .resta dt, .resta dd { color: var(--color-ink); font-weight: 700; }
+  .resta dt { color: var(--color-ink); font-weight: 700; }
+  .resta dd { font-weight: 800; }
   .vista { position: sticky; top: var(--space-lg); display: grid; gap: var(--space-sm); }
   .opciones { display: grid; gap: var(--space-xs); }
   .mesa { padding: var(--space-md); background: var(--color-paper-3); border-radius: var(--radius-card); display: grid; justify-items: center; overflow: hidden; }
@@ -251,6 +259,7 @@
     .vista { position: static; }
   }
   @media (max-width: 40rem) {
+    .bloque { padding: var(--space-md); margin-inline: calc(-1 * var(--space-2xs)); }
     .escala { zoom: 0.8; }
     .tabla-items thead { display: none; }
     .tabla-items tr { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; gap: var(--space-2xs); padding: var(--space-xs) 0; border-bottom: 1px solid var(--color-rule); }

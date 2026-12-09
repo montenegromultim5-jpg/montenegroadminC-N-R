@@ -33,8 +33,8 @@
     {#each puntos as p, i (i)}
       <li class="punto">
         <div class="segmentado" role="group" aria-label="Tipo del punto {i + 1}">
-          <button type="button" aria-pressed={p.cat === "FOTO"} onclick={() => (p.cat = "FOTO")}>Foto</button>
-          <button type="button" aria-pressed={p.cat === "VIDEO"} onclick={() => (p.cat = "VIDEO")}>Video</button>
+          <button type="button" class="tono-turquesa" aria-pressed={p.cat === "FOTO"} onclick={() => (p.cat = "FOTO")}>Foto</button>
+          <button type="button" class="tono-violeta" aria-pressed={p.cat === "VIDEO"} onclick={() => (p.cat = "VIDEO")}>Video</button>
         </div>
         <label class="sr" for="{prefijo}-{i}">Punto {i + 1}</label>
         <input id="{prefijo}-{i}" class="entrada" bind:value={p.texto} placeholder="100 fotografías impresas 4x6" />

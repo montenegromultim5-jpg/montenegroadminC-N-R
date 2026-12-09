@@ -46,6 +46,14 @@ Los textos de fábrica (plantillas de contrato, paquetes, productos y costos) y 
 logos se sacaron de la versión anterior con `scripts/extraer-de-version-anterior.mjs`;
 el logo se recortó después a su tamaño.
 
+## Un color por tipo de cosa
+
+Cada tipo de cosa tiene su color en toda la app (menú, encabezados, etiquetas y tarjetas):
+contratos turquesa, cobros y deudas rosa, pagos verde, sesiones y calendario violeta,
+notas naranja, rentas azul, costos ámbar y ajustes gris. Los colores están en
+`src/estilos/tokens.css` y el mapa de tipo a color en `src/lib/ui/tonos.ts`. Una clase
+`.tono-*` cambia el color de todo lo que hay dentro (botón principal, filtros, etiquetas).
+
 ## Colores y PDF
 
 Los colores de `src/estilos/tokens.css` van en hex (sRGB): el generador de PDF

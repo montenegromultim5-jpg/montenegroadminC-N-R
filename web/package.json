@@ -1,7 +1,7 @@
 {
   "name": "montenegro-panel",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Panel de Montenegro Multimedia: contratos, cobros, agenda, notas, rentas y costos. Compila a un solo index.html.",
   "type": "module",
   "scripts": {

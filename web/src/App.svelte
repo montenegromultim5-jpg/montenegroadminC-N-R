@@ -8,6 +8,7 @@
   import { avisos } from "./lib/ui/avisos.svelte";
   import { colorBarras } from "./lib/app/puente";
   import { revisarAvisosDelSistema } from "./lib/app/recordatorios";
+  import { TONO_SECCION, claseTono } from "./lib/ui/tonos";
   import PanelAvisos from "./pantallas/PanelAvisos.svelte";
   import Inicio from "./pantallas/Inicio.svelte";
   import Contratos from "./pantallas/contratos/Contratos.svelte";
@@ -39,6 +40,7 @@
   let menuMas = $state(false);
 
   const seccion = $derived(nav.actual.partes[0] ?? "");
+  const tonoSeccion = $derived(claseTono(TONO_SECCION[seccion] ?? "turquesa"));
   const conteoAvisos = $derived.by(() => {
     void almacen.version;
     return avisosDeCitas(almacen.estado).length;
@@ -46,7 +48,7 @@
   const nube = $derived(almacen.nube);
 
   onMount(() => {
-    colorBarras("#f4f7fb");
+    colorBarras("#ffffff");
     revisarAvisosDelSistema();
     const t = setInterval(revisarAvisosDelSistema, 60 * 60 * 1000);
     const guardarAlSalir = () => document.visibilityState === "hidden" && almacen.guardarYa();
@@ -78,8 +80,8 @@
       <ul>
         {#each destinos as d (d.ruta)}
           <li>
-            <a href={"#/" + d.ruta} class="destino" aria-current={seccion === d.ruta ? "page" : undefined}>
-              <d.Ico aria-hidden="true" />
+            <a href={"#/" + d.ruta} class="destino {claseTono(TONO_SECCION[d.ruta])}" aria-current={seccion === d.ruta ? "page" : undefined}>
+              <span class="insignia chica" class:llena={seccion === d.ruta} aria-hidden="true"><d.Ico /></span>
               <span>{d.nombre}</span>
             </a>
           </li>
@@ -115,7 +117,7 @@
     </div>
   </header>
 
-  <main id="contenido" tabindex="-1">
+  <main id="contenido" tabindex="-1" class={tonoSeccion}>
     {#if almacen.errorGuardado}
       <p class="alerta-guardado" role="alert">{almacen.errorGuardado}</p>
     {/if}
@@ -142,13 +144,13 @@
 
   <nav class="inferior" aria-label="Menú principal">
     {#each enBarra as d (d.ruta)}
-      <a href={"#/" + d.ruta} class="pestana" aria-current={seccion === d.ruta ? "page" : undefined}>
-        <d.Ico aria-hidden="true" />
+      <a href={"#/" + d.ruta} class="pestana {claseTono(TONO_SECCION[d.ruta])}" aria-current={seccion === d.ruta ? "page" : undefined}>
+        <span class="pastilla" aria-hidden="true"><d.Ico /></span>
         <span>{d.nombre}</span>
       </a>
     {/each}
     <button type="button" class="pestana" aria-current={enMas.some((d) => d.ruta === seccion) ? "page" : undefined} aria-expanded={menuMas} onclick={() => (menuMas = !menuMas)}>
-      <IcoMas aria-hidden="true" />
+      <span class="pastilla" aria-hidden="true"><IcoMas /></span>
       <span>Más</span>
     </button>
   </nav>
@@ -158,8 +160,8 @@
   <div class="fondo-mas" role="presentation" onclick={() => (menuMas = false)}></div>
   <div class="hoja-mas" role="menu" aria-label="Más secciones">
     {#each enMas as d (d.ruta)}
-      <a role="menuitem" href={"#/" + d.ruta} class="opcion-mas" onclick={() => (menuMas = false)}>
-        <d.Ico aria-hidden="true" />
+      <a role="menuitem" href={"#/" + d.ruta} class="opcion-mas {claseTono(TONO_SECCION[d.ruta])}" onclick={() => (menuMas = false)}>
+        <span class="insignia chica llena" aria-hidden="true"><d.Ico /></span>
         <span>{d.nombre}</span>
       </a>
     {/each}
@@ -168,9 +170,9 @@
 
 <PanelAvisos abierto={panelAvisos} alCerrar={() => (panelAvisos = false)} alIr={(r) => { panelAvisos = false; ir(r); }} />
 
-<div class="avisos" aria-live="polite">
+<div class="flotantes" aria-live="polite">
   {#each avisos.lista as a (a.id)}
-    <div class="aviso" class:aviso-error={a.tipo === "error"} role={a.tipo === "error" ? "alert" : "status"}>
+    <div class="flotante" class:flotante-error={a.tipo === "error"} role={a.tipo === "error" ? "alert" : "status"}>
       <span>{a.texto}</span>
       {#if a.accion}
         <button type="button" class="btn btn-chico btn-texto" onclick={() => { a.accion?.hacer(); avisos.quitar(a.id); }}>{a.accion.texto}</button>
@@ -187,15 +189,14 @@
   .marco { min-height: 100dvh; padding-left: var(--sidebar-w); }
   main { padding: var(--space-xl) var(--space-xl) var(--space-2xl); max-width: 1180px; width: 100%; outline: none; }
 
-  .lateral { position: fixed; top: 0; bottom: 0; left: 0; width: var(--sidebar-w); z-index: var(--z-sticky); display: flex; flex-direction: column; gap: var(--space-lg); padding: var(--space-lg) var(--space-md); background: var(--color-paper-2); border-right: 1px solid var(--color-rule); overflow-y: auto; }
-  .marca { display: block; padding: 0 var(--space-xs); }
+  .lateral { position: fixed; top: 0; bottom: 0; left: 0; width: var(--sidebar-w); z-index: var(--z-sticky); display: flex; flex-direction: column; gap: var(--space-lg); padding: var(--space-lg) var(--space-sm); background: var(--color-card); border-right: 1px solid var(--color-line); overflow-y: auto; }
+  .marca { display: block; padding: 0 var(--space-sm); }
   .marca img { width: 168px; height: auto; }
   .lateral ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3xs); }
-  .destino { display: flex; align-items: center; gap: var(--space-sm); min-height: var(--hit); padding: 0 var(--space-sm); border-radius: var(--radius-control); color: var(--color-ink-2); font-weight: 600; text-decoration: none; }
-  .destino :global(svg) { width: 20px; height: 20px; flex-shrink: 0; }
-  .destino[aria-current="page"] { background: var(--color-accent-weak); color: var(--color-ink); }
-  .destino[aria-current="page"] :global(svg) { color: var(--color-accent-strong); }
-  @media (hover: hover) { .destino:hover:not([aria-current="page"]) { background: var(--color-paper-3); color: var(--color-ink); } }
+  .destino { display: flex; align-items: center; gap: var(--space-sm); min-height: 48px; padding: 0 var(--space-xs); border-radius: var(--radius-control); color: var(--color-ink-2); font-weight: 600; text-decoration: none; transition: background-color var(--dur-micro) var(--ease-out); }
+  .destino .insignia { transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+  .destino[aria-current="page"] { background: var(--tono-suave); color: var(--color-ink); font-weight: 700; }
+  @media (hover: hover) { .destino:hover:not([aria-current="page"]) { background: var(--color-paper); color: var(--color-ink); } }
   .lateral-pie { margin-top: auto; display: grid; gap: var(--space-xs); }
   .lateral-boton { justify-content: flex-start; color: var(--color-ink-2); min-height: var(--hit); }
   .contador { margin-left: auto; min-width: 22px; height: 22px; padding: 0 var(--space-2xs); border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper); font-size: var(--text-xs); display: inline-grid; place-items: center; }
@@ -203,7 +204,7 @@
   .estado-nube :global(svg) { width: 18px; height: 18px; flex-shrink: 0; }
   .estado-nube[data-estado="error"] { color: var(--color-error); }
   .estado-nube[data-estado="sin-conexion"] { color: var(--color-warn); }
-  @media (hover: hover) { .estado-nube:hover { background: var(--color-paper-3); } }
+  @media (hover: hover) { .estado-nube:hover { background: var(--color-paper-2); } }
 
   .superior, .inferior { display: none; }
   .alerta-guardado { margin-bottom: var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); background: var(--color-error-weak); color: var(--color-error); font-size: var(--text-sm); }
@@ -212,7 +213,7 @@
     .marco { padding-left: 0; }
     .lateral { display: none; }
     main { padding: var(--space-md) var(--space-md) calc(var(--tabbar-h) + var(--space-xl) + env(safe-area-inset-bottom)); }
-    .superior { display: flex; position: sticky; top: 0; z-index: var(--z-sticky-nav); align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: var(--topbar-h); padding: 0 var(--space-xs) 0 var(--space-md); background: var(--color-paper); border-bottom: 1px solid var(--color-rule); }
+    .superior { display: flex; position: sticky; top: 0; z-index: var(--z-sticky-nav); align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: var(--topbar-h); padding: 0 var(--space-xs) 0 var(--space-md); background: var(--color-card); border-bottom: 1px solid var(--color-line); }
     .marca-chica { display: flex; align-items: center; gap: var(--space-xs); text-decoration: none; color: var(--color-ink); font-weight: 700; font-size: var(--text-lg); }
     .marca-chica img { width: 32px; height: auto; }
     .superior-acciones { display: flex; align-items: center; }
@@ -220,16 +221,19 @@
     .superior-acciones a[data-estado="sin-conexion"] { color: var(--color-warn); }
     .campana { position: relative; }
     .campana .contador { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; font-size: 0.6875rem; }
-    .inferior { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sticky-nav); height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--color-paper); border-top: 1px solid var(--color-rule); }
-    .pestana { display: grid; justify-items: center; align-content: center; gap: var(--space-3xs); min-width: 0; border: 0; background: transparent; color: var(--color-ink-2); font-size: var(--text-xs); font-weight: 600; text-decoration: none; cursor: pointer; }
+    .inferior { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sticky-nav); height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--color-card); border-top: 1px solid var(--color-line); box-shadow: 0 -2px 12px #0d1a2c0d; }
+    .pestana { display: grid; justify-items: center; align-content: center; gap: var(--space-3xs); min-width: 0; border: 0; background: transparent; color: var(--color-ink-2); font-size: 0.6875rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .pastilla { display: grid; place-items: center; width: 48px; height: 30px; border-radius: var(--radius-pill); color: var(--tono-fuerte, var(--color-ink-2)); transition: background-color var(--dur-short) var(--ease-out); }
+    button.pestana .pastilla { color: var(--color-ink-2); }
     .pestana :global(svg) { width: 22px; height: 22px; }
-    .pestana span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pestana[aria-current="page"] { color: var(--color-ink); }
-    .pestana[aria-current="page"] :global(svg) { color: var(--color-accent-strong); }
+    .pestana > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pestana[aria-current="page"] { color: var(--color-ink); font-weight: 700; }
+    .pestana[aria-current="page"] .pastilla { background: var(--tono-suave); }
+    button.pestana[aria-current="page"] .pastilla { background: var(--color-paper-3); color: var(--color-ink); }
     .fondo-mas { position: fixed; inset: 0; z-index: var(--z-dropdown); background: var(--print-overlay); }
     .hoja-mas { position: fixed; left: var(--space-sm); right: var(--space-sm); bottom: calc(var(--tabbar-h) + var(--space-xs) + env(safe-area-inset-bottom)); z-index: var(--z-modal); display: grid; padding: var(--space-xs); background: var(--color-paper); border-radius: var(--radius-card); box-shadow: var(--shadow-overlay); }
     .opcion-mas { display: flex; align-items: center; gap: var(--space-sm); min-height: 52px; padding: 0 var(--space-md); border-radius: var(--radius-control); color: var(--color-ink); font-weight: 600; text-decoration: none; }
-    .opcion-mas :global(svg) { width: 20px; height: 20px; color: var(--color-ink-2); }
+    @media (hover: hover) { .opcion-mas:hover { background: var(--color-paper-2); } }
   }
   @media (min-width: 60.01rem) { .fondo-mas, .hoja-mas { display: none; } }
 </style>

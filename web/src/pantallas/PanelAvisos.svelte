@@ -7,6 +7,7 @@
   import { ES_APP, pedirPermisoAvisos, permisoAvisos } from "../lib/app/puente";
   import { revisarAvisosDelSistema } from "../lib/app/recordatorios";
   import Dialogo from "../lib/ui/Dialogo.svelte";
+  import { TONO, claseTono } from "../lib/ui/tonos";
   import { IcoSiguiente } from "../lib/ui/iconos";
 
   interface Props {
@@ -68,13 +69,16 @@
         <h3 id="av-{fecha}">{tituloDia(fecha)}</h3>
         <ul>
           {#each citas as c (c.tipo + c.id)}
-            <li>
+            <li class="tarjeta franja {claseTono(TONO[c.tipo])}">
               <button type="button" class="cita" onclick={() => alIr(ruta(c))}>
                 <span class="hora num">{c.hora || "Todo el día"}</span>
                 <span class="que">
                   <strong>{c.titulo}</strong>
-                  <span class="tenue pequeno">{nombreTipo[c.tipo]}: {c.detalle}{c.lugar ? `, ${c.lugar}` : ""}</span>
-                  {#if c.saldo > 0}<span class="estado estado-aviso">Saldo {dinero(c.saldo)}</span>{/if}
+                  <span class="tenue pequeno">{c.detalle}{c.lugar ? `, ${c.lugar}` : ""}</span>
+                  <span class="marcas">
+                    <span class="chip">{nombreTipo[c.tipo]}</span>
+                    {#if c.saldo > 0}<span class="chip tono-rosa num">Saldo {dinero(c.saldo)}</span>{/if}
+                  </span>
                 </span>
                 <IcoSiguiente aria-hidden="true" />
               </button>
@@ -100,12 +104,13 @@
 <style>
   .dia { display: grid; gap: var(--space-xs); }
   .dia h3 { color: var(--color-ink-2); font-size: var(--text-sm); }
-  .dia ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); }
-  .cita { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: var(--space-sm); align-items: center; width: 100%; padding: var(--space-sm) 0; border: 0; border-bottom: 1px solid var(--color-rule); background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+  .dia ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
+  .cita { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: var(--space-sm); align-items: center; width: 100%; padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md); border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
   .cita :global(svg) { width: 18px; height: 18px; color: var(--color-ink-2); }
   .cita:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-small); }
   @media (hover: hover) { .cita:hover strong { text-decoration: underline; } }
-  .hora { font-size: var(--text-sm); color: var(--color-ink-2); }
+  .hora { font-size: var(--text-sm); font-weight: 700; color: var(--tono-fuerte); }
+  .marcas { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
   .que { display: grid; gap: var(--space-3xs); justify-items: start; min-width: 0; }
   .sistema { display: grid; gap: var(--space-xs); justify-items: start; }
 </style>

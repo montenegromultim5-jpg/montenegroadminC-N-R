@@ -14,7 +14,8 @@
   import { cambiarQuery, nav } from "../lib/ruta.svelte";
   import { avisos } from "../lib/ui/avisos.svelte";
   import Dialogo from "../lib/ui/Dialogo.svelte";
-  import { IcoAgregar, IcoBorrar, IcoImagen, IcoMensaje } from "../lib/ui/iconos";
+  import Titulo from "../lib/ui/Titulo.svelte";
+  import { IcoAgregar, IcoBorrar, IcoCostos, IcoImagen, IcoMensaje } from "../lib/ui/iconos";
 
   type Vista = "calculadora" | "lista" | "marcos" | "pedidos";
   const VISTAS: { id: Vista; nombre: string }[] = [
@@ -324,10 +325,9 @@
   }
 </script>
 
-<header class="cabeza">
-  <h1>Costos de producción</h1>
-  <p class="tenue">Lo que te cuesta cada paquete: impresiones, marcos, USB, pagos y gastos. Lo que queda es tu ganancia libre.</p>
-</header>
+<Titulo Ico={IcoCostos} titulo="Costos de producción">
+  {#snippet sub()}Lo que te cuesta cada paquete: impresiones, marcos, USB, pagos y gastos. Lo que queda es tu ganancia libre.{/snippet}
+</Titulo>
 
 <div class="segmentado vistas" role="group" aria-label="Qué ver">
   {#each VISTAS as v (v.id)}
@@ -557,8 +557,6 @@
 </Dialogo>
 
 <style>
-  .cabeza { display: grid; gap: var(--space-2xs); margin-bottom: var(--space-md); }
-  .cabeza p { max-width: 60ch; }
   .vistas { margin-bottom: var(--space-xl); }
   .con-boton { display: flex; gap: var(--space-xs); }
   .con-boton .entrada { flex: 1; min-width: 0; }
