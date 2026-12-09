@@ -1,13 +1,14 @@
 # App Android de Montenegro Multimedia
 
-La app es **la misma página** (`../index.html`) metida dentro de una APK con
-[Capacitor](https://capacitorjs.com). Cada vez que cambia la página se vuelve a
-compilar la APK; no hay que mantener dos versiones.
+La app es **la misma página** que se publica en GitHub Pages, metida dentro de una
+APK con [Capacitor](https://capacitorjs.com). La página se programa en `../web`
+(Svelte) y se compila a un solo archivo, `web/dist/index.html`. Cada vez que cambia
+la página se vuelve a compilar la APK; no hay que mantener dos versiones.
 
 ## Qué hace distinto la app
 
-La página detecta que está dentro de la app (`ES_APP` en `index.html`) y conecta
-estas funciones con el teléfono mediante el plugin `MontenegroPlugin.java`:
+La página detecta que está dentro de la app (`ES_APP` en `web/src/lib/app/puente.ts`)
+y conecta estas funciones con el teléfono mediante el plugin `MontenegroPlugin.java`:
 
 | En el navegador            | En la app                                                   |
 |----------------------------|-------------------------------------------------------------|
@@ -16,7 +17,7 @@ estas funciones con el teléfono mediante el plugin `MontenegroPlugin.java`:
 | Abrir WhatsApp / Maps      | Se abre la app correspondiente                              |
 | Avisos de eventos          | Notificaciones de Android                                   |
 | Botón "atrás"              | Cierra ventanas → regresa a Inicio → minimiza la app        |
-| Color de la barra          | Las barras del teléfono toman el color del estilo elegido   |
+| Color de la barra          | Las barras del teléfono toman el color de fondo de la app   |
 
 La librería de PDF (html2pdf) va dentro de la APK para que funcione sin internet.
 
@@ -30,7 +31,9 @@ cd app
 FIRMA_PROPS=/ruta/a/firma.properties ./construir-apk.sh
 ```
 
-La APK queda en `app/salida/Montenegro-vXX-AAAA-MM-DD.apk`.
+El script compila primero la página (`web`), la copia a `www/` con la librería de
+PDF y luego arma la APK. Queda en `app/salida/Montenegro-vX.Y.Z-AAAA-MM-DD.apk`,
+con la versión de `web/package.json`.
 
 ## La llave de firma (¡importante!)
 

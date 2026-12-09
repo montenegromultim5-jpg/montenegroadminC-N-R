@@ -9,8 +9,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
-    "@capacitor/core": "^8.6.3",
-    "html2pdf.js": "^0.10.1"
+    "@capacitor/core": "^8.6.3"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3"

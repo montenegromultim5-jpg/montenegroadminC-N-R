@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Construye la APK firmada de Montenegro a partir de ../index.html
+# Construye la APK firmada de Montenegro a partir de la página de ../web (la misma que se publica como index.html)
 #
 # Uso:
 #   FIRMA_PROPS=/ruta/a/firma.properties ./construir-apk.sh
@@ -18,6 +18,7 @@ export ANDROID_SDK_ROOT="$ANDROID_HOME"
 [ -f "$FIRMA_PROPS" ] || { echo "No existe $FIRMA_PROPS"; exit 1; }
 
 [ -d node_modules ] || npm ci
+(cd ../web && { [ -d node_modules ] || npm ci; } && npm run build)
 node scripts/preparar-web.mjs
 npx cap sync android
 

@@ -1,0 +1,59 @@
+/* Tokens de diseño: la única fuente de colores, tipografía, espacios y tiempos.
+   Colores medidos del logo de Montenegro (marino #091629, turquesa #04afcb), escalados en OKLCH y escritos en hex:
+   el generador de PDF (html2canvas) solo entiende colores sRGB. Cada pareja de texto y fondo se comprobó por contraste. */
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* Papel (fondos), tinta (texto) y reglas, teñidos hacia el marino de la marca */
+  --color-paper: #f4f7fb;
+  --color-paper-2: #ebf0f5;
+  --color-paper-3: #e0e6ec;
+  --color-ink: #0d1a2c;
+  --color-ink-2: #3f4b5c;
+  --color-muted: #6b7681;
+  --color-rule: #d7dde4;
+
+  /* Turquesa de la marca: señal, no relleno */
+  --color-accent: #04afcb;
+  --color-accent-ink: #091629;
+  --color-accent-strong: #07657d;
+  --color-accent-weak: #d2f0f7;
+  --color-focus: #054f68;
+
+  /* Estados */
+  --color-error: #be2323;
+  --color-error-weak: #ffebe9;
+  --color-success: #21763c;
+  --color-success-weak: #dff6e2;
+  --color-warn: #97570d;
+  --color-warn-weak: #fcedcd;
+
+  /* Documentos impresos (contrato y nota 10x15): tinta y papel puros de imprenta */
+  --print-paper: #ffffff;
+  --print-ink: #121b28;
+  --print-ink-2: #444e5b;
+  --print-rule: #989fa8;
+  --print-accent: #13748d;
+  --print-overlay: #09162980;
+
+  --font-display: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: var(--font-body);
+  --font-print: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --display-weight: 700;
+
+  --radius-card: 12px; --radius-control: 8px; --radius-small: 6px; --radius-pill: 999px;
+  --rule-hair: 1px; --shadow-card: none;
+  --shadow-overlay: 0 1px 2px #10161f14, 0 12px 32px #10161f24;
+  --tracking-display: -0.015em;
+
+  --control-h: 40px; --control-h-s: 32px; --hit: 44px;
+  --sidebar-w: 248px; --topbar-h: 56px; --tabbar-h: 64px;
+  color-scheme: light;
+}
