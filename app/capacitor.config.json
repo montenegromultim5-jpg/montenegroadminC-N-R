@@ -1,0 +1,8 @@
+{
+  "appId": "com.montenegromultimedia.panel",
+  "appName": "Montenegro",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
