@@ -13,6 +13,8 @@
   import { ir } from "../../lib/ruta.svelte";
   import { TONO_ETAPA, avance, claseTono } from "../../lib/ui/tonos";
   import SesionDialogo from "../SesionDialogo.svelte";
+  import PortalCliente from "../../lib/ui/PortalCliente.svelte";
+  import { colaboracion } from "../../lib/datos/colaboracion.svelte";
   import {
     IcoAgendar, IcoAgregar, IcoAtras, IcoBorrar, IcoCobrado, IcoContratos, IcoEditar, IcoLugar, IcoMensaje, IcoPrioridad, IcoSesion, IcoTelefono, IcoVer,
   } from "../../lib/ui/iconos";
@@ -87,6 +89,8 @@
   const horario = $derived(ev ? textosHorario(ev.modoHorario || "bloques", ev.bloques, ev.horasTotales) : null);
   const puntos = $derived(ev ? extraerPuntosDeTexto(ev.detalles || "") : []);
   const mapa = $derived(ev ? urlMaps(ev.mapsUrl, ev.dirRecepcion, ev.lugar) : "");
+  // Colaborador: si el administrador tiene evento ese día, hace falta su autorización
+  const permisoFecha = $derived(ev && almacen.cuenta?.rol === "colaborador" ? colaboracion.estadoFecha(ev.fecha) : "libre");
 
   function borrar() {
     if (!ev) return;
@@ -117,6 +121,10 @@
         {#if ev.esEventoSinContrato}<span class="chip tono-gris">Contrato en papel</span>{/if}
         {#if ev.impreso === false && !ev.esEventoSinContrato}<span class="chip tono-ambar">Sin imprimir</span>{/if}
         {#if ev.prioridad === "alta"}<span class="chip tono-rosa"><IcoPrioridad aria-hidden="true" />Prioridad alta</span>{/if}
+        {#if permisoFecha === "pendiente"}<span class="chip tono-ambar">Espera autorización de {colaboracion.nombreAdmin()}</span>
+        {:else if permisoFecha === "aprobada"}<span class="chip tono-verde">Fecha autorizada</span>
+        {:else if permisoFecha === "rechazada"}<span class="chip tono-rosa">Fecha rechazada: cámbiala</span>
+        {:else if permisoFecha === "ocupado"}<span class="chip tono-rosa">Sin autorización de {colaboracion.nombreAdmin()}</span>{/if}
       </p>
     </div>
     <div class="acciones">
@@ -255,6 +263,8 @@
           {/if}
         </div>
       </section>
+
+      <PortalCliente tipo="contrato" id={ev.id} codigo={ev.codigoCliente} cliente={ev.cliente} telefono={ev.telefono} />
 
       <section class="tarjeta bloque tono-violeta" aria-labelledby="t-sesion">
         <div class="encabezado-seccion">

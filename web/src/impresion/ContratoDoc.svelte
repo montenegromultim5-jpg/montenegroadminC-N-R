@@ -7,6 +7,8 @@
   import { densidadHoja1, nombrePaquete, segmentosContrato } from "../lib/dominio/plantillas";
   import { extraerPuntosDeTexto } from "../lib/dominio/puntos";
   import type { Config, Equipo, Evento, Paquete } from "../lib/dominio/tipos";
+  import { portalActivo, urlEstatus } from "../lib/datos/portal.svelte";
+  import { qrImagen } from "../lib/ui/qr";
 
   interface Props {
     evento: Evento;
@@ -62,9 +64,12 @@
 
   const encabezados = { 1: "Contrato principal", 2: "Términos y condiciones" };
   const contacto = $derived(config.contacto || "");
+  // QR para que el cliente vea el avance de su material (va en la primera hoja que se imprime)
+  const conQr = $derived(portalActivo());
+  const urlQr = $derived(conQr && evento.codigoCliente ? urlEstatus(evento.codigoCliente, config) : "");
 </script>
 
-{#snippet membrete(sub: string)}
+{#snippet membrete(sub: string, qr: boolean)}
   <header class="membrete">
     <img class="logo" src={logo} alt={config.negocio} width="150" height="50" />
     <div class="datos">
@@ -72,6 +77,12 @@
       <p>{config.representante}, {config.domicilio}</p>
       <p>{contacto}</p>
     </div>
+    {#if qr && conQr}
+      <div class="qr-bloque">
+        {#if urlQr}<img src={qrImagen(urlQr)} alt="" width="72" height="72" />{:else}<span class="qr-vacio">QR</span>{/if}
+        <span>Escanea y ve el avance de tu evento</span>
+      </div>
+    {/if}
   </header>
 {/snippet}
 
@@ -119,14 +130,14 @@
   {#if vista !== "c2"}
     <article class="hoja hoja-1 densidad-{Math.min(3, densidad + extra)}" bind:this={hoja1} style:zoom={escala < 1 ? escala : undefined}>
       <img class="marca-agua" src={marcaAgua} alt="" aria-hidden="true" width="180" height="180" />
-      {@render membrete(encabezados[1])}
+      {@render membrete(encabezados[1], true)}
       {@render cuerpo(seg1)}
     </article>
   {/if}
   {#if vista !== "c1"}
     <article class="hoja hoja-2" class:salto={vista === "ambos"}>
       <img class="marca-agua" src={marcaAgua} alt="" aria-hidden="true" width="180" height="180" />
-      {@render membrete(encabezados[2])}
+      {@render membrete(encabezados[2], vista === "c2")}
       {@render cuerpo(seg2)}
       <section class="pagos">
         <p class="incluye-titulo">Control de anticipo y abonos (total del paquete: {dinero(evento.total)} MXN)</p>
@@ -153,7 +164,10 @@
   .marca-agua { position: absolute; top: 50%; left: 50%; width: 360px; height: auto; transform: translate(-50%, -50%); opacity: 0.07; pointer-events: none; }
   .membrete { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6mm; padding-bottom: 2.5mm; margin-bottom: 3mm; border-bottom: 0.6mm solid var(--print-accent); }
   .logo { width: 44mm; height: auto; }
-  .datos { text-align: right; font-size: 7.6pt; line-height: 1.35; color: var(--print-ink-2); }
+  .datos { flex: 1; text-align: right; font-size: 7.6pt; line-height: 1.35; color: var(--print-ink-2); }
+  .qr-bloque { display: grid; justify-items: center; gap: 0.5mm; width: 22mm; flex-shrink: 0; margin-left: -2mm; font-size: 5.6pt; line-height: 1.15; text-align: center; font-weight: 700; color: var(--print-ink); }
+  .qr-bloque img, .qr-vacio { width: 18mm; height: 18mm; image-rendering: pixelated; }
+  .qr-vacio { display: grid; place-items: center; border: 0.3mm dashed var(--print-ink-2); color: var(--print-ink-2); font-size: 7pt; }
   .datos p { margin: 0; max-width: none; }
   .sub { font-size: 9pt; font-weight: 700; color: var(--print-ink); }
   .texto { position: relative; white-space: pre-wrap; overflow-wrap: break-word; }

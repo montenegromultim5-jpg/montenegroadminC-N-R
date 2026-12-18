@@ -1,17 +1,18 @@
 // Almacén central: el estado vive aquí, se guarda en el dispositivo (misma llave que la versión anterior)
 // y se sincroniza con Firebase por clave y por registro.
 import { normalizarClave, normalizarEstado } from "../dominio/normalizar";
+import type { Cuenta } from "./cuenta";
 import { estadoInicial, FIREBASE_URL_DEFAULT } from "../dominio/predeterminados";
 import type { Estado } from "../dominio/tipos";
 import { baseDesde, clavesCambiadas, huella, huellaDeClave, mezclarClave, type Base } from "./mezcla";
-import { ClienteNube, ErrorNube, leerConfigNube, sesionGuardada, tokenVigente, type EventoNube } from "./nube";
+import { ClienteNube, ErrorNube, RUTA, leerConfigNube, sesionGuardada, tokenVigente, type EventoNube } from "./nube";
 
 export const LLAVE_DATOS = "montenegro_multimedia_v5";
 const LLAVES_VIEJAS = ["montenegro_multimedia_v4", "montenegro_multimedia_v3"];
 const LLAVE_NUBE = "montenegro_firebase_raw";
 const LLAVE_BASE = "montenegro_v2_base_sync";
 /** Marca de "Desconectar este dispositivo": así no se vuelve a conectar solo al abrir la app */
-const LLAVE_SIN_NUBE = "montenegro_v2_sin_nube";
+export const LLAVE_SIN_NUBE = "montenegro_v2_sin_nube";
 
 export type EstadoNube = "local" | "conectando" | "en-linea" | "sincronizando" | "sin-conexion" | "error";
 
@@ -38,6 +39,17 @@ export class Almacen {
   errorGuardado = $state("");
   /** Cambia cada vez que el estado cambia (para que las vistas derivadas se recalculen) */
   version = $state(0);
+  /** Cuenta con la que se entró (null = panel sin cuentas, como antes) */
+  cuenta = $state<Cuenta | null>(null);
+  /** Sube cada vez que se abre una conexión nueva con la nube (para que el calendario compartido y el portal arranquen) */
+  conexiones = $state(0);
+  /** La base empezó a pedir cuenta y este dispositivo no ha entrado */
+  pideCuenta = $state(false);
+
+  // Dónde se guardan los datos: los del administrador en el lugar de siempre; los de cada colaborador aparte
+  private llaveDatos = LLAVE_DATOS;
+  private llaveBase = LLAVE_BASE;
+  private ruta = RUTA;
 
   private base: Base | null = null;
   private cliente: ClienteNube | null = null;
@@ -46,20 +58,46 @@ export class Almacen {
   private subiendo = false;
   private pendienteSubir = false;
 
+  /** Elige de quién son los datos que se cargan (llamar antes de cargar()). */
+  usarCuenta(c: Cuenta | null): void {
+    this.cuenta = c;
+    if (c?.rol === "colaborador") {
+      this.llaveDatos = `montenegro_colab_${c.uid}`;
+      this.llaveBase = `montenegro_v2_base_sync_${c.uid}`;
+      this.ruta = `equipo/datos/${c.uid}`;
+    } else {
+      this.llaveDatos = LLAVE_DATOS;
+      this.llaveBase = LLAVE_BASE;
+      this.ruta = RUTA;
+    }
+  }
+
   /** Lee los datos guardados en el dispositivo (de cualquier versión). */
   cargar(): void {
-    let crudo: string | null = leerLS(LLAVE_DATOS);
-    for (const k of LLAVES_VIEJAS) crudo = crudo || leerLS(k);
+    const colaborador = this.cuenta?.rol === "colaborador";
+    let crudo: string | null = leerLS(this.llaveDatos);
+    if (!colaborador) for (const k of LLAVES_VIEJAS) crudo = crudo || leerLS(k);
     try {
       this.estado = normalizarEstado(crudo ? JSON.parse(crudo) : null);
     } catch {
       this.estado = estadoInicial();
     }
+    if (colaborador && !crudo && this.cuenta) {
+      // Primera vez de un colaborador: empieza con los paquetes y textos de siempre, a su nombre
+      this.estado.config.representante = this.cuenta.nombre;
+      this.estado.config.contacto = this.cuenta.correo;
+      if (this.cuenta.negocio) this.estado.config.negocio = this.cuenta.negocio;
+    }
     try {
-      this.base = JSON.parse(leerLS(LLAVE_BASE) || "null");
+      this.base = JSON.parse(leerLS(this.llaveBase) || "null");
     } catch {
       this.base = null;
     }
+  }
+
+  /** Cliente de la nube conectado ahora (para el calendario compartido y el portal de clientes). */
+  clienteNube(): ClienteNube | null {
+    return this.nube.estado === "local" ? null : this.cliente;
   }
 
   /** Copia simple del estado (sin la reactividad de Svelte). */
@@ -78,7 +116,7 @@ export class Almacen {
   guardarYa(): void {
     if (this.temporizadorGuardar) clearTimeout(this.temporizadorGuardar);
     this.temporizadorGuardar = null;
-    const ok = escribirLS(LLAVE_DATOS, JSON.stringify(this.instantanea()));
+    const ok = escribirLS(this.llaveDatos, JSON.stringify(this.instantanea()));
     this.errorGuardado = ok ? "" : "No se pudo guardar en este dispositivo: el almacenamiento está lleno. Descarga un respaldo y borra fotos de marcos que no uses.";
   }
 
@@ -91,12 +129,14 @@ export class Almacen {
   // ---------------- Nube ----------------
 
   textoNube(): string {
+    // Con cuenta, la base es la de la cuenta; sin cuenta, la que se haya configurado
+    if (this.cuenta) return this.cuenta.servidor;
     return this.estado.config.firebaseRawInput || leerLS(LLAVE_NUBE) || FIREBASE_URL_DEFAULT;
   }
 
   /** Al abrir la app: se conecta a la nube guardada, salvo que este dispositivo se haya desconectado. */
   iniciarNube(): void {
-    if (leerLS(LLAVE_SIN_NUBE) === "1") return;
+    if (!this.cuenta && leerLS(LLAVE_SIN_NUBE) === "1") return;
     void this.conectar();
   }
 
@@ -113,10 +153,12 @@ export class Almacen {
       this.nube = { estado: "local", detalle: "Solo en este dispositivo", ultima: 0, url: "" };
       return;
     }
-    this.estado.config.firebaseRawInput = texto.trim();
-    escribirLS(LLAVE_NUBE, texto.trim());
+    if (!this.cuenta) {
+      this.estado.config.firebaseRawInput = texto.trim();
+      escribirLS(LLAVE_NUBE, texto.trim());
+    }
     const sesion = sesionGuardada();
-    const cliente = new ClienteNube(cfg.url, async () => (sesion ? tokenVigente(sesion) : null));
+    const cliente = new ClienteNube(cfg.url, async () => (sesion ? tokenVigente(sesion) : null), this.ruta);
     this.cliente = cliente;
     this.nube = { ...this.nube, estado: "conectando", detalle: "Conectando con la nube…", url: cfg.url };
     try {
@@ -126,7 +168,7 @@ export class Almacen {
         if (!this.base) {
           // Primera vez en este dispositivo: se adopta lo de la nube (como hacía la versión anterior)
           const local = this.instantanea() as Record<string, unknown>;
-          this.estado = normalizarEstado({ ...local, ...remoto, config: { ...(local.config as object), ...((remoto.config as object) || {}), firebaseRawInput: texto.trim() } });
+          this.estado = normalizarEstado({ ...local, ...remoto, config: { ...(local.config as object), ...((remoto.config as object) || {}), ...(this.cuenta ? {} : { firebaseRawInput: texto.trim() }) } });
           this.base = baseDesde(Object.fromEntries(Object.keys(remoto).map((k) => [k, normalizarClave(k, remoto[k])])));
         } else {
           this.aplicarRemoto(remoto, true);
@@ -140,6 +182,8 @@ export class Almacen {
         this.guardarBase();
       }
       this.nube = { ...this.nube, estado: "en-linea", detalle: "Sincronizado", ultima: Date.now() };
+      this.pideCuenta = false;
+      this.conexiones++;
       await cliente.escuchar(
         (e) => this.alCambiarRemoto(e),
         (enVivo, error) => {
@@ -153,8 +197,22 @@ export class Almacen {
       if (this.cliente !== cliente) return;
       const permiso = e instanceof ErrorNube && e.tipo === "permiso";
       this.nube = { ...this.nube, estado: permiso ? "error" : "sin-conexion", detalle: permiso ? (e as Error).message : "Sin conexión con la nube; tus cambios se guardan aquí y se subirán después." };
+      // Sin cuenta y la base ya no deja entrar: ahora pide correo y contraseña
+      if (permiso && !sesion) this.pideCuenta = true;
       if (!permiso) setTimeout(() => this.cliente === cliente && this.conectar(texto), 60_000);
     }
+  }
+
+  /** Deja de sincronizar sin cambiar nada guardado (al pasar a la pantalla de entrada). */
+  detenerNube(): void {
+    this.cliente?.detener();
+    this.cliente = null;
+    this.nube = { estado: "local", detalle: "Solo en este dispositivo", ultima: 0, url: "" };
+  }
+
+  /** ¿Este dispositivo ya tiene datos guardados del panel? */
+  hayDatosLocales(): boolean {
+    return [LLAVE_DATOS, ...LLAVES_VIEJAS].some((k) => Boolean(leerLS(k)));
   }
 
   desconectar(): void {
@@ -172,7 +230,7 @@ export class Almacen {
   }
 
   private guardarBase() {
-    if (this.base) escribirLS(LLAVE_BASE, JSON.stringify(this.base));
+    if (this.base) escribirLS(this.llaveBase, JSON.stringify(this.base));
   }
 
   private alCambiarRemoto(e: EventoNube): void {

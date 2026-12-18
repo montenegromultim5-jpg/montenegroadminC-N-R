@@ -1,12 +1,16 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import logo from "./assets/logo-montenegro.png";
   import simbolo from "./assets/simbolo-montenegro.png";
   import { almacen } from "./lib/datos/almacen.svelte";
+  import { colaboracion, type Solicitud } from "./lib/datos/colaboracion.svelte";
+  import { portal } from "./lib/datos/portal.svelte";
+  import { pedirEntrada } from "./lib/datos/acceso.svelte";
+  import { fechaLarga } from "./lib/dominio/fechas";
   import { avisos as avisosDeCitas } from "./lib/dominio/agenda";
   import { nav, ir } from "./lib/ruta.svelte";
   import { avisos } from "./lib/ui/avisos.svelte";
-  import { colorBarras } from "./lib/app/puente";
+  import { avisoSistema, colorBarras } from "./lib/app/puente";
   import { revisarAvisosDelSistema } from "./lib/app/recordatorios";
   import { TONO_SECCION, claseTono } from "./lib/ui/tonos";
   import PanelAvisos from "./pantallas/PanelAvisos.svelte";
@@ -20,7 +24,7 @@
   import Ajustes from "./pantallas/Ajustes.svelte";
   import {
     IcoAjustes, IcoAvisos, IcoCalendario, IcoCobros, IcoContratos, IcoCostos, IcoInicio, IcoMas, IcoNotas, IcoNube,
-    IcoRentas, IcoSinNube, IcoSincronizando,
+    IcoRentas, IcoSinNube, IcoSincronizando, IcoCuenta,
   } from "./lib/ui/iconos";
 
   const destinos = [
@@ -43,8 +47,47 @@
   const tonoSeccion = $derived(claseTono(TONO_SECCION[seccion] ?? "turquesa"));
   const conteoAvisos = $derived.by(() => {
     void almacen.version;
-    return avisosDeCitas(almacen.estado).length;
+    const solicitudes = almacen.cuenta?.rol === "admin" ? colaboracion.pendientes().length : colaboracion.respuestas().filter((s) => Date.now() - (s.respondida || 0) < 3 * 86400_000).length;
+    return avisosDeCitas(almacen.estado).length + solicitudes;
   });
+  const cuenta = $derived(almacen.cuenta);
+
+  // "#/?avisos=1" abre el panel de avisos (por ejemplo, desde Inicio para responder solicitudes)
+  $effect(() => {
+    if (nav.actual.query.avisos !== "1") return;
+    untrack(() => {
+      panelAvisos = true;
+      ir("/" + nav.actual.partes.join("/"), { ...nav.actual.query, avisos: undefined }, true);
+    });
+  });
+
+  // Calendario compartido y portal de clientes: arrancan al conectar con la nube
+  $effect(() => {
+    const n = almacen.conexiones;
+    if (!n) return;
+    untrack(() => {
+      const cliente = almacen.clienteNube();
+      if (cliente && almacen.cuenta) colaboracion.iniciar(cliente);
+      portal.programar(800);
+    });
+  });
+  // Cada cambio de datos: se vuelve a publicar lo que ve el cliente y los días ocupados (solo lo que cambió)
+  $effect(() => {
+    void almacen.version;
+    untrack(() => {
+      portal.programar();
+      colaboracion.programarAgenda();
+    });
+  });
+
+  colaboracion.alLlegar = (s: Solicitud) => {
+    const dia = fechaLarga(s.fecha);
+    const texto = almacen.cuenta?.rol === "admin"
+      ? `${s.nombre || "Un colaborador"} pide autorización para el ${dia}.`
+      : s.estado === "aprobada" ? `${colaboracion.nombreAdmin()} autorizó el ${dia}.` : `${colaboracion.nombreAdmin()} no autorizó el ${dia}.`;
+    avisos.mostrar(texto, "info", { texto: "Ver", hacer: () => (panelAvisos = true) }, 9000);
+    avisoSistema(almacen.cuenta?.rol === "admin" ? "Solicitud de autorización" : "Respuesta a tu solicitud", texto);
+  };
   const nube = $derived(almacen.nube);
 
   onMount(() => {
@@ -57,6 +100,7 @@
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", guardarAlSalir);
+      colaboracion.detener();
     };
   });
 
@@ -94,6 +138,12 @@
         <span>Avisos</span>
         {#if conteoAvisos > 0}<span class="contador num" aria-label="{conteoAvisos} avisos">{conteoAvisos}</span>{/if}
       </button>
+      {#if cuenta}
+        <a class="cuenta-lateral" href="#/ajustes?seccion=cuentas">
+          <IcoCuenta aria-hidden="true" />
+          <span><strong>{cuenta.nombre.split(" ")[0]}</strong><span>{cuenta.rol === "admin" ? "Administrador" : "Colaborador"}</span></span>
+        </a>
+      {/if}
       <a class="estado-nube" href="#/ajustes?seccion=nube" data-estado={nube.estado}>
         {#if nube.estado === "en-linea"}<IcoNube aria-hidden="true" />{:else if nube.estado === "sincronizando" || nube.estado === "conectando"}<IcoSincronizando aria-hidden="true" />{:else}<IcoSinNube aria-hidden="true" />{/if}
         <span>{textoNube()}</span>
@@ -120,6 +170,12 @@
   <main id="contenido" tabindex="-1" class={tonoSeccion}>
     {#if almacen.errorGuardado}
       <p class="alerta-guardado" role="alert">{almacen.errorGuardado}</p>
+    {/if}
+    {#if almacen.pideCuenta}
+      <div class="alerta-cuenta" role="alert">
+        <span>Tu panel ahora pide cuenta y contraseña. Entra para seguir sincronizando.</span>
+        <button type="button" class="btn btn-primario btn-chico" onclick={() => pedirEntrada("Entra con tu correo y tu contraseña para seguir sincronizando.")}>Entrar</button>
+      </div>
     {/if}
     {#if seccion === ""}
       <Inicio />
@@ -207,6 +263,13 @@
   @media (hover: hover) { .estado-nube:hover { background: var(--color-paper-2); } }
 
   .superior, .inferior { display: none; }
+  .alerta-cuenta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); background: var(--color-warn-weak); color: var(--color-warn); font-size: var(--text-sm); font-weight: 600; }
+  .cuenta-lateral { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-control); color: var(--color-ink-2); text-decoration: none; font-size: var(--text-sm); }
+  .cuenta-lateral :global(svg) { width: 18px; height: 18px; flex-shrink: 0; color: var(--rosa-fuerte); }
+  .cuenta-lateral > span { display: grid; line-height: 1.25; }
+  .cuenta-lateral strong { color: var(--color-ink); }
+  .cuenta-lateral span span { font-size: var(--text-xs); }
+  @media (hover: hover) { .cuenta-lateral:hover { background: var(--color-paper-2); } }
   .alerta-guardado { margin-bottom: var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); background: var(--color-error-weak); color: var(--color-error); font-size: var(--text-sm); }
 
   @media (max-width: 60rem) {

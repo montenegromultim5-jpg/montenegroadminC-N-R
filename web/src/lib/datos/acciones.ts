@@ -58,6 +58,8 @@ export function guardarContrato(borrador: Evento, opciones: { impreso?: boolean 
   }
   if (i >= 0) {
     ev.id = lista[i].id;
+    // El código del QR no cambia al editar (el cliente ya lo tiene impreso)
+    if (!ev.codigoCliente && lista[i].codigoCliente) ev.codigoCliente = lista[i].codigoCliente;
     lista[i] = ev;
   } else {
     if (!ev.id) ev.id = nuevoId("ev");
@@ -360,6 +362,7 @@ export function guardarNota(borrador: Nota): Nota {
   if (i >= 0) {
     n.id = lista[i].id;
     if (lista[i].fechaEntregado && !n.fechaEntregado) n.fechaEntregado = lista[i].fechaEntregado;
+    if (lista[i].codigoCliente && !n.codigoCliente) n.codigoCliente = lista[i].codigoCliente;
     lista[i] = n;
   } else {
     n.id = n.id || nuevoId("nota");

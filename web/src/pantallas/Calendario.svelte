@@ -9,9 +9,12 @@
   import { cambiarQuery, ir, nav } from "../lib/ruta.svelte";
   import ContratoAnterior from "./contratos/ContratoAnterior.svelte";
   import SesionDialogo from "./SesionDialogo.svelte";
+  import FechaOcupada from "./FechaOcupada.svelte";
+  import { colaboracion, type OtroOcupado } from "../lib/datos/colaboracion.svelte";
+  import { plural } from "../lib/dominio/texto";
   import Titulo from "../lib/ui/Titulo.svelte";
   import { TONO, claseTono } from "../lib/ui/tonos";
-  import { IcoAnterior, IcoAnteriorContrato, IcoCalendario, IcoContratos, IcoLugar, IcoRentas, IcoSesion, IcoSiguiente } from "../lib/ui/iconos";
+  import { IcoAnterior, IcoAnteriorContrato, IcoCalendario, IcoContratos, IcoDiaAprobado, IcoDiaOcupado, IcoLugar, IcoRentas, IcoSesion, IcoSiguiente } from "../lib/ui/iconos";
 
   const hoy = fechaLocalISO();
   const dia = $derived(nav.actual.query.dia || hoy);
@@ -43,6 +46,22 @@
   });
 
   const delDia = $derived(citas.filter((c) => c.fecha === dia));
+
+  // Calendario compartido: días que tienen ocupados el administrador y los colaboradores
+  const conCuenta = $derived(Boolean(almacen.cuenta));
+  const soyColaborador = $derived(almacen.cuenta?.rol === "colaborador");
+  const ocupados = $derived(conCuenta ? colaboracion.ocupadosDelMes(mes) : new Map<string, OtroOcupado[]>());
+  const otrosDia = $derived(conCuenta ? colaboracion.otrosEn(dia) : []);
+  const permisoDia = $derived(soyColaborador ? colaboracion.estadoFecha(dia) : "libre");
+  let pedirPermiso = $state(false);
+
+  function jefeOcupado(lista: OtroOcupado[] | undefined): boolean {
+    return Boolean(soyColaborador && lista?.some((o) => o.rol === "admin" && o.e > 0));
+  }
+
+  function textoOtro(o: OtroOcupado): string {
+    return [o.e ? plural(o.e, "evento", "eventos") : "", o.s ? plural(o.s, "sesión", "sesiones") : ""].filter(Boolean).join(" y ");
+  }
   const delMes = $derived(citas.filter((c) => c.fecha.startsWith(mes)));
 
   function moverMes(delta: number) {
@@ -108,13 +127,14 @@
                 class="dia"
                 class:hoy={c.fecha === hoy}
                 aria-selected={c.fecha === dia}
-                aria-label="{fechaLarga(c.fecha)}{c.total ? `, ${c.total} ${c.total === 1 ? 'cita' : 'citas'}` : ''}"
+                aria-label="{fechaLarga(c.fecha)}{c.total ? `, ${c.total} ${c.total === 1 ? 'cita' : 'citas'}` : ''}{ocupados.get(c.fecha) ? `, ocupado por ${ocupados.get(c.fecha)?.map((o) => o.nombre).join(' y ')}` : ''}"
                 tabindex={c.fecha === dia ? 0 : -1}
                 data-fecha={c.fecha}
                 onclick={() => elegir(c.fecha)}
                 onkeydown={(e) => teclas(e, c.fecha)}
               >
                 <span class="num">{c.n}</span>
+                {#if ocupados.get(c.fecha)}<span class="otro" class:jefe={jefeOcupado(ocupados.get(c.fecha))} aria-hidden="true"></span>{/if}
                 {#if c.total}
                   <span class="marcas" aria-hidden="true">
                     {#if c.tipos.has("evento")}<span class="marca tono-turquesa"></span>{/if}
@@ -134,6 +154,12 @@
       <span class="chip punto tono-turquesa">Evento</span>
       <span class="chip punto tono-violeta">Sesión</span>
       <span class="chip punto tono-azul">Renta</span>
+      {#if soyColaborador}
+        <span class="chip punto tono-rosa">Ocupado por {colaboracion.nombreAdmin()}</span>
+        <span class="chip punto tono-gris">Sesión u otro del equipo (no bloquea)</span>
+      {:else if conCuenta}
+        <span class="chip punto tono-gris">Ocupado por tu equipo</span>
+      {/if}
     </p>
   </section>
 
@@ -154,6 +180,29 @@
             </button>
             {#if c.lugar || c.mapsUrl}
               <button type="button" class="btn btn-texto btn-chico" onclick={() => abrirExterno(urlMaps(c.mapsUrl, c.lugar))}><IcoLugar aria-hidden="true" />{c.lugar || "Ubicación"}</button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if otrosDia.length}
+      <ul class="citas">
+        {#each otrosDia as o (o.uid)}
+          {@const delJefe = soyColaborador && o.rol === "admin" && o.e > 0}
+          <li class="tarjeta franja otro-dia {delJefe ? 'tono-rosa' : 'tono-gris'}">
+            <span class="cita-texto">
+              <strong>{o.nombre} tiene {textoOtro(o)}</strong>
+              <span class="tenue pequeno">{o.rol === "admin" ? "Administrador" : "Colaborador"}: solo ves que el día está ocupado.</span>
+            </span>
+            {#if delJefe}
+              {#if permisoDia === "aprobada"}
+                <span class="chip tono-verde"><IcoDiaAprobado aria-hidden="true" />Te autorizó este día</span>
+              {:else if permisoDia === "pendiente"}
+                <span class="chip tono-ambar">Esperando su autorización</span>
+              {:else}
+                {#if permisoDia === "rechazada"}<span class="chip tono-rosa">No autorizó este día</span>{/if}
+                <button type="button" class="btn btn-suave btn-chico tono-rosa pedir" onclick={() => (pedirPermiso = true)}><IcoDiaOcupado aria-hidden="true" />Pedir autorización</button>
+              {/if}
             {/if}
           </li>
         {/each}
@@ -182,6 +231,7 @@
 
 <SesionDialogo abierto={sesionAbierta} sesion={sesionEditar} fecha={dia} alCerrar={() => (sesionAbierta = false)} />
 <ContratoAnterior abierto={anteriorAbierto} fecha={dia} alCerrar={() => (anteriorAbierto = false)} />
+<FechaOcupada abierto={pedirPermiso} fecha={dia} estado={permisoDia} alCerrar={() => (pedirPermiso = false)} />
 
 <style>
   .mes-nav { display: flex; align-items: center; gap: var(--space-xs); }
@@ -198,6 +248,12 @@
   .dia[aria-selected="true"] { background: var(--violeta); color: var(--color-accent-ink); border-color: var(--violeta); }
   .dia[aria-selected="true"].hoy { border-color: var(--color-ink); }
   .vacio-dia { background: transparent; cursor: default; }
+  .dia { position: relative; }
+  .otro { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--gris); box-shadow: 0 0 0 2px var(--color-paper); }
+  .otro.jefe { background: var(--rosa); }
+  .dia[aria-selected="true"] .otro { box-shadow: 0 0 0 2px var(--violeta); }
+  .citas li.otro-dia { display: grid; gap: var(--space-xs); justify-items: start; padding-top: var(--space-sm); padding-bottom: var(--space-sm); }
+  .otro-dia .chip :global(svg) { width: 14px; height: 14px; }
   .marcas { display: flex; gap: 3px; }
   .marca { display: inline-block; width: 12px; height: 5px; border-radius: var(--radius-pill); background: var(--tono); }
   .dia[aria-selected="true"] .marca { background: var(--color-card); box-shadow: inset 0 0 0 1.5px var(--tono-fuerte); }

@@ -2,6 +2,7 @@
 import { tick } from "svelte";
 import type { Evento, Nota } from "../lib/dominio/tipos";
 import { ES_APP, guardarArchivo, imprimirPagina } from "../lib/app/puente";
+import { asegurarCodigo } from "../lib/datos/portal.svelte";
 
 export type VistaContrato = "ambos" | "c1" | "c2";
 export type Documento =
@@ -28,8 +29,21 @@ function ponerReglaPagina(doc: Documento) {
   st.textContent = `@media print { ${reglaPagina(doc)} }`;
 }
 
+/** Antes de imprimir, el contrato o la nota recibe su código para el QR del cliente (si no lo tenía). */
+function conCodigo(doc: Documento): Documento {
+  if (doc.tipo === "contrato" && doc.evento.id && !doc.evento.codigoCliente) {
+    const codigo = asegurarCodigo("contrato", doc.evento.id);
+    if (codigo) return { ...doc, evento: { ...doc.evento, codigoCliente: codigo } };
+  } else if (doc.tipo === "nota" && doc.nota.id && !doc.nota.codigoCliente) {
+    const codigo = asegurarCodigo("nota", doc.nota.id);
+    if (codigo) return { ...doc, nota: { ...doc.nota, codigoCliente: codigo } };
+  }
+  return doc;
+}
+
 /** Imprime el documento (en la app abre el servicio de impresión de Android, que también guarda PDF). */
 export async function imprimir(doc: Documento, titulo: string): Promise<void> {
+  doc = conCodigo(doc);
   ponerReglaPagina(doc);
   impresora.actual = doc;
   await tick();
@@ -62,6 +76,7 @@ export async function descargarPdf(doc: Documento, nombreArchivo: string): Promi
   const html2pdf = (await cargarHtml2pdf()) as () => {
     set: (o: unknown) => { from: (el: HTMLElement) => { outputPdf: (t: string) => Promise<Blob> } };
   };
+  doc = conCodigo(doc);
   impresora.actual = doc;
   await tick();
   const origen = document.getElementById("impresion");

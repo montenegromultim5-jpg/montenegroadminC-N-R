@@ -6,6 +6,9 @@
   import { fechaLocalISO } from "../../lib/dominio/fechas";
   import { ir } from "../../lib/ruta.svelte";
   import Dialogo from "../../lib/ui/Dialogo.svelte";
+  import FechaOcupada from "../FechaOcupada.svelte";
+  import { almacen } from "../../lib/datos/almacen.svelte";
+  import { colaboracion, type EstadoFecha } from "../../lib/datos/colaboracion.svelte";
 
   interface Props {
     abierto: boolean;
@@ -32,13 +35,30 @@
   const faltan = $derived({ cliente: !f.cliente.trim(), fecha: !f.fecha, lugar: !f.lugar.trim() });
   const resta = $derived(Math.max(0, num(f.total) - num(f.anticipo)));
 
-  function guardar() {
+  let bloqueo = $state<EstadoFecha | null>(null);
+  let revisando = $state(false);
+
+  async function guardar() {
     intento = true;
     if (faltan.cliente || faltan.fecha || faltan.lugar) {
       const primero = faltan.cliente ? "ant-cliente" : faltan.fecha ? "ant-fecha" : "ant-lugar";
       document.getElementById(primero)?.focus();
       return;
     }
+    // Colaborador: el día que el administrador tiene evento hace falta su autorización
+    if (almacen.cuenta?.rol === "colaborador") {
+      revisando = true;
+      const estado = await colaboracion.revisarFecha(f.fecha);
+      revisando = false;
+      if (estado !== "libre" && estado !== "aprobada") {
+        bloqueo = estado;
+        return;
+      }
+    }
+    registrar();
+  }
+
+  function registrar() {
     const ev = registrarContratoAnterior({ ...f, total: num(f.total), inversion: num(f.inversion), anticipo: num(f.anticipo) });
     alCerrar();
     ir(`/contratos/${ev.id}`);
@@ -101,6 +121,8 @@
 
   {#snippet pie()}
     <button type="button" class="btn btn-secundario" onclick={alCerrar}>Cancelar</button>
-    <button type="button" class="btn btn-primario" onclick={guardar}>Guardar en la agenda</button>
+    <button type="button" class="btn btn-primario" onclick={guardar} disabled={revisando} aria-busy={revisando}>{revisando ? "Revisando fecha…" : "Guardar en la agenda"}</button>
   {/snippet}
 </Dialogo>
+
+<FechaOcupada abierto={bloqueo !== null} fecha={f.fecha} estado={bloqueo ?? "ocupado"} motivo={[f.cliente.trim(), f.paquete.trim()].filter(Boolean).join(" · ")} alContinuar={registrar} alCerrar={() => (bloqueo = null)} />

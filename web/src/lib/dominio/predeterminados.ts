@@ -10,8 +10,7 @@ export const PAQUETES_DEFAULT = datos.PAQUETES_DEFAULT as Paquete[];
 export const PRODUCTOS_REMISION_DEFAULT = datos.PRODUCTOS_REMISION_DEFAULT as ProductoNota[];
 export const COSTOS_MAQUILA_DEFAULT = datos.COSTOS_MAQUILA_DEFAULT as InsumoMaquila[];
 
-/** Base de datos en la nube que la versión anterior usaba por defecto. */
-export const FIREBASE_URL_DEFAULT = "https://moneteadmin-default-rtdb.firebaseio.com";
+export { FIREBASE_URL_DEFAULT } from "./servidor";
 
 export const INVENTARIO_DEFAULT: Equipo[] = [
   { id: "eq1", nombre: "Cámara de Video", total: 2 },

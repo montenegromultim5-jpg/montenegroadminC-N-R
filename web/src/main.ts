@@ -1,15 +1,14 @@
 import "./estilos/app.css";
 import { mount } from "svelte";
-import App from "./App.svelte";
+import Raiz from "./Raiz.svelte";
 import Impresion from "./impresion/Impresion.svelte";
-import { almacen } from "./lib/datos/almacen.svelte";
+import { arrancar } from "./lib/datos/acceso.svelte";
 import "./lib/app/puente";
 
-almacen.cargar();
+// Decide de quién son los datos y si hay que entrar con cuenta; después dibuja la pantalla
+arrancar();
 const destino = document.getElementById("app");
 if (!destino) throw new Error("Falta #app");
-mount(App, { target: destino });
+mount(Raiz, { target: destino });
 const areaImpresion = document.getElementById("impresion");
 if (areaImpresion) mount(Impresion, { target: areaImpresion });
-// Conecta con la nube que ya estaba configurada (o la de siempre), sin bloquear la pantalla
-setTimeout(() => almacen.iniciarNube(), 300);

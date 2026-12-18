@@ -14,6 +14,9 @@
   import { imprimir } from "../../impresion/imprimir.svelte";
   import { IcoAgregar, IcoAtras, IcoBorrar, IcoDinero, IcoEquipo, IcoLugar, IcoPaquetes, IcoPersonas, IcoReloj, IcoSesion, IcoVer } from "../../lib/ui/iconos";
   import EditorPuntos from "../../lib/ui/EditorPuntos.svelte";
+  import FechaOcupada from "../FechaOcupada.svelte";
+  import { colaboracion, type EstadoFecha } from "../../lib/datos/colaboracion.svelte";
+  import { avisos } from "../../lib/ui/avisos.svelte";
 
   let { id, fecha = "" }: { id: string; fecha?: string } = $props();
 
@@ -79,16 +82,54 @@
     return guardarContrato(ev, { impreso });
   }
 
-  function guardar() {
+  // Calendario compartido: un colaborador no registra eventos el día que el administrador ya tiene uno
+  let bloqueo = $state<EstadoFecha | null>(null);
+  let revisando = $state(false);
+
+  async function fechaPermitida(): Promise<boolean> {
+    intento = true;
+    if (faltan.cliente || faltan.fecha) {
+      document.getElementById(faltan.cliente ? "ed-cliente" : "ed-fecha")?.focus();
+      return false;
+    }
+    if (almacen.cuenta?.rol !== "colaborador") return true;
+    if (original && original.fecha === b.fecha) return true;
+    revisando = true;
+    const estado = await colaboracion.revisarFecha(b.fecha);
+    revisando = false;
+    if (estado === "libre" || estado === "aprobada") return true;
+    bloqueo = estado;
+    return false;
+  }
+
+  /** Al administrador solo se le avisa si un colaborador también tiene evento ese día. */
+  function avisarOtros(ev: Evento) {
+    if (almacen.cuenta?.rol !== "admin") return;
+    const otros = colaboracion.otrosEn(ev.fecha).filter((o) => o.e > 0);
+    if (otros.length) avisos.mostrar(`Ojo: ${otros.map((o) => o.nombre).join(" y ")} también ${otros.length === 1 ? "tiene" : "tienen"} evento ese día.`);
+  }
+
+  async function guardar() {
+    if (!(await fechaPermitida())) return;
     const ev = construir(false);
-    if (ev) ir(`/contratos/${ev.id}`, undefined, true);
+    if (!ev) return;
+    avisarOtros(ev);
+    ir(`/contratos/${ev.id}`, undefined, true);
   }
 
   async function guardarEImprimir() {
+    if (!(await fechaPermitida())) return;
     const ev = construir(true);
     if (!ev) return;
+    avisarOtros(ev);
     ir(`/contratos/${ev.id}`, undefined, true);
     await imprimir({ tipo: "contrato", evento: ev, vista: "ambos" }, `Contrato ${ev.cliente}`);
+  }
+
+  /** Después de pedir autorización: se guarda sin imprimir y queda "en espera". */
+  function guardarEnEspera() {
+    const ev = construir(false);
+    if (ev) ir(`/contratos/${ev.id}`, undefined, true);
   }
 
   const previo = $derived.by((): Evento => {
@@ -262,10 +303,19 @@
   <div class="barra">
     <button type="button" class="btn btn-texto" onclick={() => regresar("/contratos")}>Cancelar</button>
     <button type="button" class="btn btn-secundario" onclick={() => (vistaPrevia = true)}><IcoVer aria-hidden="true" />Vista previa</button>
-    <button type="button" class="btn btn-secundario" onclick={guardarEImprimir}>Guardar e imprimir</button>
-    <button type="submit" class="btn btn-primario">Guardar</button>
+    <button type="button" class="btn btn-secundario" onclick={guardarEImprimir} disabled={revisando}>Guardar e imprimir</button>
+    <button type="submit" class="btn btn-primario" disabled={revisando} aria-busy={revisando}>{revisando ? "Revisando fecha…" : "Guardar"}</button>
   </div>
 </form>
+
+<FechaOcupada
+  abierto={bloqueo !== null}
+  fecha={b.fecha}
+  estado={bloqueo ?? "ocupado"}
+  motivo={[b.cliente.trim(), b.paqueteNombre].filter(Boolean).join(" · ")}
+  alContinuar={guardarEnEspera}
+  alCerrar={() => { bloqueo = null; }}
+/>
 
 <Dialogo abierto={vistaPrevia} titulo="Vista previa del contrato" ancho alCerrar={() => (vistaPrevia = false)}>
   <div class="previa">

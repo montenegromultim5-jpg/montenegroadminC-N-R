@@ -4,6 +4,8 @@
   import { dinero, num } from "../lib/dominio/dinero";
   import { totalesNota } from "../lib/dominio/notas";
   import type { Config, Nota } from "../lib/dominio/tipos";
+  import { portalActivo, urlEstatus } from "../lib/datos/portal.svelte";
+  import { qrImagen } from "../lib/ui/qr";
 
   interface Props {
     nota: Nota;
@@ -17,6 +19,9 @@
   const tipos = $derived(copias === 2 ? ["Original, cliente", `Copia, ${config.negocio}`] : ["Original, cliente"]);
   const telefonoNegocio = $derived((config.contacto.match(/\d{10}/) || [""])[0]);
   const correo = $derived((config.contacto.match(/[^\s|]+@[^\s|]+/) || [""])[0]);
+  // QR para que el cliente vea en qué va su pedido (si la nota todavía no tiene código, se le da al imprimir)
+  const conQr = $derived(portalActivo());
+  const urlQr = $derived(conQr && nota.codigoCliente ? urlEstatus(nota.codigoCliente, config) : "");
 </script>
 
 <div class="notas" class:carta={papel === "letter"}>
@@ -53,6 +58,12 @@
       </table>
       <footer class="pie">
         <div class="totales">
+          {#if conQr}
+            <div class="qr-bloque">
+              {#if urlQr}<img src={qrImagen(urlQr)} alt="" width="64" height="64" />{:else}<span class="qr-vacio">QR</span>{/if}
+              <span>Escanea y ve el avance de tu pedido</span>
+            </div>
+          {/if}
           <div class="nota-texto">
             {#if nota.notas}<p><strong>Nota:</strong> {nota.notas}</p>{/if}
             <p class="firma">Firma de conformidad</p>
@@ -96,8 +107,11 @@
   .fuerte { font-weight: 700; }
   .pie { margin-top: auto; }
   .totales { display: flex; justify-content: space-between; align-items: flex-end; gap: 3mm; padding-top: 1.8mm; border-top: 0.4mm solid var(--print-ink); font-size: 7pt; }
-  .nota-texto { max-width: 46mm; font-size: 6.4pt; color: var(--print-ink-2); }
-  .firma { margin-top: 6mm; padding-top: 1mm; border-top: 0.25mm solid var(--print-ink-2); text-align: center; width: 38mm; }
+  .nota-texto { flex: 1; min-width: 0; max-width: 46mm; font-size: 6.4pt; color: var(--print-ink-2); }
+  .firma { margin-top: 6mm; padding-top: 1mm; border-top: 0.25mm solid var(--print-ink-2); text-align: center; width: 100%; max-width: 38mm; }
+  .qr-bloque { display: grid; justify-items: center; gap: 0.6mm; width: 19mm; flex-shrink: 0; font-size: 5.2pt; line-height: 1.15; text-align: center; color: var(--print-ink); font-weight: 700; }
+  .qr-bloque img, .qr-vacio { width: 17mm; height: 17mm; image-rendering: pixelated; }
+  .qr-vacio { display: grid; place-items: center; border: 0.3mm dashed var(--print-ink-2); color: var(--print-ink-2); font-size: 7pt; }
   dl { margin: 0; display: grid; gap: 0.4mm; text-align: right; }
   dl div { display: flex; justify-content: flex-end; gap: 2mm; }
   dt { color: var(--print-ink-2); }

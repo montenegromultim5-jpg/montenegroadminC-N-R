@@ -4,6 +4,7 @@
   import ContratoDoc from "../../impresion/ContratoDoc.svelte";
   import { descargarPdf, imprimir, type VistaContrato } from "../../impresion/imprimir.svelte";
   import { avisos } from "../../lib/ui/avisos.svelte";
+  import { colaboracion } from "../../lib/datos/colaboracion.svelte";
   import { IcoAtras, IcoDescargar, IcoImprimir } from "../../lib/ui/iconos";
 
   let { id }: { id: string } = $props();
@@ -16,14 +17,18 @@
   let ancho = $state(800);
   const escala = $derived(Math.min(1, ancho / 820));
 
+  // Colaborador: el contrato de un día ocupado del administrador se imprime hasta que él lo autorice
+  const permiso = $derived(ev && almacen.cuenta?.rol === "colaborador" ? colaboracion.estadoFecha(ev.fecha) : "libre");
+  const bloqueado = $derived(permiso !== "libre" && permiso !== "aprobada");
+
   async function alImprimir() {
-    if (!ev) return;
+    if (!ev || bloqueado) return;
     marcarImpreso(ev.id, true);
     await imprimir({ tipo: "contrato", evento: $state.snapshot(ev), vista }, `Contrato ${ev.cliente}`);
   }
 
   async function alDescargar() {
-    if (!ev) return;
+    if (!ev || bloqueado) return;
     generando = true;
     try {
       const nombre = `Contrato_${ev.cliente.replace(/[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑ_-]+/g, "_")}_${ev.fecha}.pdf`;
@@ -43,12 +48,17 @@
   <header class="cabeza">
     <h1>Contrato de {ev.cliente}</h1>
     <div class="acciones">
-      <button type="button" class="btn btn-secundario" onclick={alDescargar} disabled={generando} aria-busy={generando}>
+      <button type="button" class="btn btn-secundario" onclick={alDescargar} disabled={generando || bloqueado} aria-busy={generando}>
         <IcoDescargar aria-hidden="true" />{generando ? "Generando PDF…" : "Descargar PDF"}
       </button>
-      <button type="button" class="btn btn-primario" onclick={alImprimir}><IcoImprimir aria-hidden="true" />Imprimir</button>
+      <button type="button" class="btn btn-primario" onclick={alImprimir} disabled={bloqueado}><IcoImprimir aria-hidden="true" />Imprimir</button>
     </div>
   </header>
+  {#if bloqueado}
+    <p class="bloqueo pequeno" role="status">
+      {permiso === "pendiente" ? `Este día lo tiene ocupado ${colaboracion.nombreAdmin()}: podrás imprimir cuando autorice la fecha.` : permiso === "rechazada" ? `${colaboracion.nombreAdmin()} no autorizó esta fecha. Cambia la fecha del contrato para imprimirlo.` : `Este día lo tiene ocupado ${colaboracion.nombreAdmin()}. Pide su autorización desde el calendario para poder imprimir.`}
+    </p>
+  {/if}
   <div class="segmentado" role="group" aria-label="Qué hojas ver">
     <button type="button" aria-pressed={vista === "ambos"} onclick={() => (vista = "ambos")}>Las dos hojas</button>
     <button type="button" aria-pressed={vista === "c1"} onclick={() => (vista = "c1")}>Contrato principal</button>
@@ -65,6 +75,7 @@
 {/if}
 
 <style>
+  .bloqueo { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); background: var(--rosa-suave); color: var(--rosa-fuerte); font-weight: 600; }
   .volver { margin-left: calc(-1 * var(--space-sm)); margin-bottom: var(--space-xs); }
   .cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md); margin-bottom: var(--space-md); }
   .aviso { margin-top: var(--space-sm); }

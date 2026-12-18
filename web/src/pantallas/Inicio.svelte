@@ -1,5 +1,6 @@
 <script lang="ts">
   import { almacen } from "../lib/datos/almacen.svelte";
+  import { colaboracion } from "../lib/datos/colaboracion.svelte";
   import { proximas, type Cita } from "../lib/dominio/agenda";
   import { cobrosPendientes, totalPorCobrar } from "../lib/dominio/cobros";
   import { ETAPAS, retraso } from "../lib/dominio/contratos";
@@ -17,7 +18,7 @@
   import DeudaDialogo from "./DeudaDialogo.svelte";
   import {
     IcoAlerta, IcoAnteriorContrato, IcoCobrado, IcoCobros, IcoContratos, IcoImprimir, IcoLugar, IcoNotas, IcoReloj,
-    IcoRentas, IcoSesion, IcoSiguiente,
+    IcoRentas, IcoSesion, IcoSiguiente, IcoCalendario,
   } from "../lib/ui/iconos";
 
   let dialogoAnterior = $state(false);
@@ -48,6 +49,8 @@
     if (conRecargo.length) atencion.push({ texto: `${plural(conRecargo.length, "contrato con recargo", "contratos con recargo")} por atraso en el pago`, href: "#/cobros?f=contrato", tono: "rosa", Ico: IcoAlerta });
     if (atrasados.length) atencion.push({ texto: `${plural(atrasados.length, "contrato", "contratos")} con el material atrasado`, href: "#/contratos?f=atrasados", tono: "ambar", Ico: IcoReloj });
     if (sinImprimir.length) atencion.push({ texto: plural(sinImprimir.length, "contrato sin imprimir", "contratos sin imprimir"), href: "#/contratos?f=sin-imprimir", tono: "turquesa", Ico: IcoImprimir });
+    const solicitudes = almacen.cuenta?.rol === "admin" ? colaboracion.pendientes() : [];
+    if (solicitudes.length) atencion.push({ texto: `${plural(solicitudes.length, "solicitud", "solicitudes")} de autorización de tu equipo`, href: "#/?avisos=1", tono: "rosa", Ico: IcoCalendario });
     if (notasAtrasadas.length) atencion.push({ texto: `${plural(notasAtrasadas.length, "nota", "notas")} con más de ${e.config.diasAlertaNota} días sin entregar`, href: "#/notas?f=atrasadas", tono: "naranja", Ico: IcoNotas });
     return {
       dias: [...porDia.entries()],

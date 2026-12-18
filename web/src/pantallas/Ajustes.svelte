@@ -5,7 +5,7 @@
   import Titulo from "../lib/ui/Titulo.svelte";
   import { claseTono } from "../lib/ui/tonos";
   import {
-    IcoAjustes, IcoAtras, IcoContratos, IcoEquipo, IcoInfo, IcoNegocio, IcoNotas, IcoNube, IcoPaquetes, IcoProductos, IcoReloj, IcoSeguro, IcoSiguiente,
+    IcoAjustes, IcoAtras, IcoContratos, IcoEquipo, IcoInfo, IcoNegocio, IcoNotas, IcoNube, IcoPaquetes, IcoProductos, IcoReloj, IcoSeguro, IcoSiguiente, IcoCuenta, IcoQr,
   } from "../lib/ui/iconos";
   import Negocio from "./ajustes/Negocio.svelte";
   import Paquetes from "./ajustes/Paquetes.svelte";
@@ -17,6 +17,8 @@
   import Nube from "./ajustes/Nube.svelte";
   import Respaldo from "./ajustes/Respaldo.svelte";
   import Acerca from "./ajustes/Acerca.svelte";
+  import Cuentas from "./ajustes/Cuentas.svelte";
+  import Portal from "./ajustes/Portal.svelte";
 
   const SECCIONES = [
     { id: "negocio", nombre: "Datos del negocio", detalle: "Lo que se imprime en contratos y notas", Ico: IcoNegocio, tono: "turquesa" },
@@ -26,6 +28,8 @@
     { id: "contratos", nombre: "Textos de contrato", detalle: "Plantillas y Google Docs", Ico: IcoContratos, tono: "turquesa" },
     { id: "notas", nombre: "Notas e impresora", detalle: "Folio y papel", Ico: IcoNotas, tono: "naranja" },
     { id: "retrasos", nombre: "Retrasos", detalle: "Cuándo marcar un trabajo como atrasado", Ico: IcoReloj, tono: "ambar" },
+    { id: "cuentas", nombre: "Cuentas", detalle: "Tu contraseña y tus colaboradores", Ico: IcoCuenta, tono: "rosa" },
+    { id: "portal", nombre: "Portal de clientes", detalle: "QR para ver el avance del trabajo", Ico: IcoQr, tono: "azul" },
     { id: "nube", nombre: "Nube", detalle: "Mismos datos en computadora y teléfono", Ico: IcoNube, tono: "azul" },
     { id: "respaldo", nombre: "Respaldo", detalle: "Descargar o cargar todos tus datos", Ico: IcoSeguro, tono: "verde" },
     { id: "acerca", nombre: "Acerca de", detalle: "Versión y ayuda", Ico: IcoInfo, tono: "gris" },
@@ -36,7 +40,7 @@
 </script>
 
 <div class="ajustes" class:con-seccion={Boolean(elegida)}>
-  <div class="cabeza-ajustes"><Titulo Ico={IcoAjustes} titulo="Ajustes">{#snippet sub()}Tu negocio, paquetes, textos, nube y respaldo{/snippet}</Titulo></div>
+  <div class="cabeza-ajustes"><Titulo Ico={IcoAjustes} titulo="Ajustes">{#snippet sub()}Tu negocio, paquetes, textos, cuentas, nube y respaldo{/snippet}</Titulo></div>
   <nav class="indice" aria-label="Secciones de ajustes">
     <ul>
       {#each SECCIONES as s (s.id)}
@@ -61,6 +65,8 @@
     {:else if actual.id === "contratos"}<Plantillas />
     {:else if actual.id === "notas"}<NotasImpresora />
     {:else if actual.id === "retrasos"}<Retrasos />
+    {:else if actual.id === "cuentas"}<Cuentas />
+    {:else if actual.id === "portal"}<Portal />
     {:else if actual.id === "nube"}<Nube />
     {:else if actual.id === "respaldo"}<Respaldo />
     {:else}<Acerca />{/if}

@@ -9,6 +9,8 @@
   import Dialogo from "../lib/ui/Dialogo.svelte";
   import { TONO, claseTono } from "../lib/ui/tonos";
   import { IcoSiguiente } from "../lib/ui/iconos";
+  import { colaboracion, type Solicitud } from "../lib/datos/colaboracion.svelte";
+  import { avisos as flotantes } from "../lib/ui/avisos.svelte";
 
   interface Props {
     abierto: boolean;
@@ -51,6 +53,31 @@
     return `/calendario?dia=${c.fecha}`;
   }
 
+  // Autorizaciones del calendario compartido
+  const esAdmin = $derived(almacen.cuenta?.rol === "admin");
+  const pendientes = $derived(esAdmin ? colaboracion.pendientes() : []);
+  const respuestas = $derived(almacen.cuenta?.rol === "colaborador" ? colaboracion.respuestas().slice(0, 6) : []);
+  let respondiendo = $state("");
+  let notas = $state<Record<string, string>>({});
+
+  /** Lo que el administrador tiene ese día (para decidir) */
+  function miDia(fecha: string): string {
+    const n = almacen.estado.eventos.filter((e) => e.fecha === fecha);
+    return n.length ? `Tú tienes ${n.length === 1 ? "un evento" : `${n.length} eventos`}: ${n.map((e) => e.cliente).join(", ")}.` : "Ya no tienes eventos ese día.";
+  }
+
+  async function responder(s: Solicitud, estado: "aprobada" | "rechazada") {
+    respondiendo = s.id;
+    try {
+      await colaboracion.responder(s, estado, notas[s.id] || "");
+      flotantes.mostrar(estado === "aprobada" ? `Autorizaste el ${fechaLarga(s.fecha)} a ${s.nombre}.` : `Le dijiste que no a ${s.nombre} para el ${fechaLarga(s.fecha)}.`);
+    } catch (e) {
+      flotantes.error((e as Error).message);
+    } finally {
+      respondiendo = "";
+    }
+  }
+
   async function activar() {
     pidiendo = true;
     permiso = await pedirPermisoAvisos();
@@ -60,6 +87,39 @@
 </script>
 
 <Dialogo {abierto} titulo="Avisos" {alCerrar}>
+  {#if pendientes.length}
+    <section class="dia" aria-labelledby="av-solicitudes">
+      <h3 id="av-solicitudes">Te piden autorización</h3>
+      <ul>
+        {#each pendientes as s (s.uid + s.id)}
+          <li class="tarjeta franja tono-rosa solicitud">
+            <p><strong>{s.nombre}</strong> quiere registrar un evento el <strong>{fechaLarga(s.fecha)}</strong>.</p>
+            {#if s.motivo}<p class="pequeno">«{s.motivo}»</p>{/if}
+            <p class="tenue pequeno">{miDia(s.fecha)}</p>
+            <input class="entrada entrada-chica" placeholder="Mensaje para {s.nombre} (opcional)" aria-label="Mensaje para {s.nombre}" bind:value={notas[s.id]} maxlength="200" />
+            <div class="acciones">
+              <button type="button" class="btn btn-primario btn-chico tono-verde" disabled={respondiendo === s.id} onclick={() => responder(s, "aprobada")}>Autorizar</button>
+              <button type="button" class="btn btn-secundario btn-chico" disabled={respondiendo === s.id} onclick={() => responder(s, "rechazada")}>No autorizar</button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+  {#if respuestas.length}
+    <section class="dia" aria-labelledby="av-respuestas">
+      <h3 id="av-respuestas">Respuestas de {colaboracion.nombreAdmin()}</h3>
+      <ul>
+        {#each respuestas as s (s.id)}
+          <li class="tarjeta franja solicitud {s.estado === 'aprobada' ? 'tono-verde' : 'tono-rosa'}">
+            <p><strong>{s.estado === "aprobada" ? "Autorizado" : "No autorizado"}:</strong> {fechaLarga(s.fecha)}{s.motivo ? `, ${s.motivo}` : ""}</p>
+            {#if s.respuesta}<p class="pequeno">«{s.respuesta}»</p>{/if}
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
   <p class="tenue pequeno">Eventos y sesiones de los próximos 7 días, y rentas de los próximos 3.</p>
   {#if grupos.length === 0}
     <div class="vacio"><strong>Nada pendiente en estos días.</strong><span>Cuando se acerque un evento, una sesión o una renta, aparece aquí.</span></div>
@@ -113,4 +173,6 @@
   .marcas { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
   .que { display: grid; gap: var(--space-3xs); justify-items: start; min-width: 0; }
   .sistema { display: grid; gap: var(--space-xs); justify-items: start; }
+  .solicitud { display: grid; gap: var(--space-xs); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md); }
+  .solicitud p { margin: 0; }
 </style>

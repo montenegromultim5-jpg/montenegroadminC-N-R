@@ -10,6 +10,7 @@
   import NotaDoc from "../../impresion/NotaDoc.svelte";
   import { descargarPdf, imprimir } from "../../impresion/imprimir.svelte";
   import { avisos } from "../../lib/ui/avisos.svelte";
+  import PortalCliente from "../../lib/ui/PortalCliente.svelte";
   import { IcoAgregar, IcoAtras, IcoBorrar, IcoCobrado, IcoDescargar, IcoImprimir, IcoPersonas, IcoPrioridad, IcoProductos } from "../../lib/ui/iconos";
 
   let { id, rentaId = "" }: { id: string; rentaId?: string } = $props();
@@ -37,6 +38,13 @@
   let generando = $state(false);
 
   const t = $derived(totalesNota(n.items, n.descuento, n.anticipo));
+  // El código del QR vive en la nota guardada (se crea al imprimir o compartir)
+  const guardada = $derived.by(() => {
+    void almacen.version;
+    return n.id ? buscarNota(n.id) : undefined;
+  });
+  const codigo = $derived(n.codigoCliente || guardada?.codigoCliente);
+  const vistaNota = $derived(codigo && !n.codigoCliente ? { ...n, codigoCliente: codigo } : n);
 
   // El borrador de la nota nueva se guarda (como antes) para no perderlo si se cierra la app
   $effect(() => {
@@ -213,7 +221,7 @@
     </div>
     <div class="mesa">
       <div class="escala">
-        <NotaDoc nota={n} config={almacen.estado.config} copias={1} />
+        <NotaDoc nota={vistaNota} config={almacen.estado.config} copias={1} />
       </div>
     </div>
     <div class="acciones finales">
@@ -221,6 +229,7 @@
       <button type="button" class="btn btn-secundario" onclick={alGuardar}>Guardar</button>
       <button type="button" class="btn btn-texto" onclick={alDescargar} disabled={generando} aria-busy={generando}><IcoDescargar aria-hidden="true" />{generando ? "Generando…" : "PDF"}</button>
     </div>
+    {#if guardada}<PortalCliente tipo="nota" id={guardada.id} {codigo} cliente={n.cliente} telefono={n.telefono} folio={n.folio} />{/if}
     {#if original}<button type="button" class="btn btn-peligro btn-chico borrar" onclick={borrar}><IcoBorrar aria-hidden="true" />Borrar nota</button>{/if}
   </aside>
 </div>

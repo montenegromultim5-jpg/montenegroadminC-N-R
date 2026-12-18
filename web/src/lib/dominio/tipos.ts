@@ -67,6 +67,8 @@ export interface Evento extends ConExtras {
   sancionesAplicadas?: number;
   marcadoNoPagado3M?: boolean;
   esEventoSinContrato?: boolean;
+  /** Nuevo (v2.2): código del QR con el que el cliente ve el avance de su trabajo */
+  codigoCliente?: string;
   /** Nuevo (v2): marca de tiempo de la última edición en este panel, para sincronizar sin pisar cambios. */
   _mod?: number;
 }
@@ -141,6 +143,8 @@ export interface Nota extends ConExtras {
   estado?: EstadoNota;
   prioridad?: Prioridad;
   fechaEntregado?: string;
+  /** Nuevo (v2.2): código del QR con el que el cliente ve el avance de su pedido */
+  codigoCliente?: string;
   _mod?: number;
 }
 
@@ -237,6 +241,12 @@ export interface Config extends ConExtras {
   siguienteFolio?: number;
   papelImpresoraNota?: "4x6" | "letter";
   firebaseRawInput?: string;
+  /** Nuevo (v2.2): QR en notas y contratos para que el cliente vea el avance (por omisión, sí) */
+  portalClientes?: boolean;
+  /** Mostrar al cliente cuánto lleva pagado y cuánto falta (por omisión, sí) */
+  portalSaldo?: boolean;
+  /** Dirección de la página de estatus (si no se pone, la de GitHub Pages) */
+  paginaEstatus?: string;
 }
 
 export interface Estado extends ConExtras {

@@ -15,12 +15,13 @@ Requisitos: Node 22 o más nuevo.
 ```bash
 npm ci            # instala dependencias (una vez)
 npm run dev       # vista en vivo mientras se programa
-npm run build     # genera dist/index.html
+npm run build     # genera dist/index.html y dist-estatus/estatus.html
 npm run check     # revisión de tipos (svelte-check)
 npm test          # pruebas de la lógica: dinero, fechas, cobros, sincronización
 ```
 
-Para publicar la página: `npm run build` y copiar `dist/index.html` a `../index.html`.
+Para publicar la página: `npm run build` y copiar `dist/index.html` a `../index.html`
+y `dist-estatus/estatus.html` a `../estatus/index.html` (la página que abre el QR).
 La APK se compila con `../app/construir-apk.sh`, que también compila esta carpeta.
 
 ## Cómo está organizada
@@ -33,6 +34,7 @@ La APK se compila con `../app/construir-apk.sh`, que también compila esta carpe
 | `src/lib/datos/` | Guardado en el dispositivo, nube (Firebase) y la mezcla de cambios entre dispositivos |
 | `src/lib/app/` | Puente con la app Android: imprimir, guardar archivos, avisos, botón atrás |
 | `src/estilos/` | Tokens de diseño (colores, tipografía, espacios) y estilos base |
+| `src/estatus/` | La página pública que ve el cliente al escanear el QR (`estatus.html`) |
 
 ## Datos y compatibilidad
 
@@ -45,6 +47,23 @@ borrarse el trabajo: la nube se mezcla registro por registro.
 Los textos de fábrica (plantillas de contrato, paquetes, productos y costos) y los
 logos se sacaron de la versión anterior con `scripts/extraer-de-version-anterior.mjs`;
 el logo se recortó después a su tamaño.
+
+## Cuentas, colaboradores y portal del cliente (2.2)
+
+- **Cuentas.** En Ajustes > Cuentas el dueño activa su cuenta (correo y contraseña de
+  Firebase Authentication) y la app genera las reglas de seguridad con su `uid` ya puesto
+  (`src/lib/datos/reglas.ts`). Con las reglas puestas, solo con sesión se leen los datos.
+- **Colaboradores.** Cada colaborador entra con su cuenta y tiene sus propios precios,
+  paquetes, contratos y notas en `equipo/datos/<uid>`. El dueño los da de alta, les cambia
+  la contraseña o los desactiva.
+- **Calendario compartido.** Cada cuenta publica solo qué días tiene ocupados
+  (`equipo/agenda/<uid>`, sin nombres de clientes). Si el colaborador quiere un día donde el
+  dueño tiene evento, pide autorización (`equipo/solicitudes`) y el contrato se queda
+  «en espera» (no se imprime) hasta que el dueño lo autoriza.
+- **Portal del cliente.** Contratos y notas llevan un QR con un código de 10 caracteres.
+  La app publica en `estatus/<código>` un resumen sin teléfono ni apellidos (paso del
+  trabajo, pagos si se permite, lo que incluye) y `estatus.html?c=<código>` lo muestra.
+  Las reglas dejan leer un código pero no listar todos.
 
 ## Un color por tipo de cosa
 
