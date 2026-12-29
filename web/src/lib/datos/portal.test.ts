@@ -84,9 +84,13 @@ describe("reglas de Firebase", () => {
     const texto = JSON.stringify(r);
     expect(texto).toContain("auth.uid === 'AbC123_xread'");
     expect(r.rules.montenegro_suite[".read"]).toContain("auth != null");
-    expect(r.rules.estatus.$codigo[".read"]).toBe(true);
+    expect(r.rules.estatus.$codigo[".read"]).toBe("$codigo.matches(/^[A-Za-z0-9]{10,40}$/)");
     expect(r.rules.estatus[".read"]).toBeUndefined();
     expect(r.rules.equipo.publico[".read"]).toBe(true);
+    expect([r.rules[".read"], r.rules[".write"]]).toEqual([false, false]);
+  });
+  it("los códigos que hace la app cumplen el formato que piden las reglas", () => {
+    for (let i = 0; i < 50; i++) expect(codigoNuevo()).toMatch(/^[A-Za-z0-9]{10,40}$/);
   });
 
   it("el admin puede leer de una vez lo que escucha completo (solicitudes, agenda, miembros)", () => {

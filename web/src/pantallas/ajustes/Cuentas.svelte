@@ -8,6 +8,7 @@
   import { cambiarContrasena, leerConfigNube, recuperarContrasena, sesionGuardada } from "../../lib/datos/nube";
   import { paginaEstatus } from "../../lib/datos/portal.svelte";
   import { reglasFirebase } from "../../lib/datos/reglas";
+  import { seguridad } from "../../lib/datos/seguridad.svelte";
   import { fechaLarga } from "../../lib/dominio/fechas";
   import { enlaceWhatsApp, primerNombre } from "../../lib/dominio/texto";
   import { abrirExterno } from "../../lib/app/puente";
@@ -77,6 +78,7 @@
     if (!cuenta) return;
     revisando = true;
     protegida = await baseProtegida(cuenta.servidor);
+    seguridad.marcar(protegida);
     revisando = false;
   }
 
@@ -227,6 +229,17 @@
     {/if}
   </section>
 
+  {#snippet pasosReglas()}
+    <ol class="pequeno instrucciones">
+      <li>En la consola de Firebase abre <strong>Realtime Database</strong> y la pestaña <strong>Reglas</strong>.</li>
+      <li>Borra todo lo que haya, pega estas reglas y toca <strong>Publicar</strong>.</li>
+      <li>Vuelve aquí y toca <strong>Revisar</strong>.</li>
+    </ol>
+    <pre class="reglas">{reglas}</pre>
+    <div class="acciones">
+      <button type="button" class="btn btn-secundario btn-chico" onclick={() => copiar(reglas, "Reglas copiadas. Pégalas en Firebase.")}><IcoCopiar aria-hidden="true" />Copiar reglas</button>
+    </div>
+  {/snippet}
   {#if cuenta.rol === "admin"}
     <section class="tarjeta bloque" aria-labelledby="t-reglas">
       <div class="encabezado">
@@ -235,17 +248,13 @@
       </div>
       {#if protegida === true}
         <p class="chip tono-verde">Protegida: sin contraseña nadie puede ver tus datos.</p>
+        <details class="actualizar-reglas">
+          <summary class="pequeno">Actualizar las reglas (si Firebase te sigue mandando avisos)</summary>
+          {@render pasosReglas()}
+        </details>
       {:else}
         <p class={protegida === false ? "chip tono-rosa" : "chip tono-gris"}>{protegida === false ? "Todavía abierta: cualquiera con la dirección puede leerla." : "No se pudo revisar (sin conexión)."}</p>
-        <ol class="pequeno instrucciones">
-          <li>En la consola de Firebase abre <strong>Realtime Database</strong> y la pestaña <strong>Reglas</strong>.</li>
-          <li>Borra lo que haya, pega estas reglas y toca <strong>Publicar</strong>.</li>
-          <li>Vuelve aquí y toca <strong>Revisar</strong>.</li>
-        </ol>
-        <pre class="reglas">{reglas}</pre>
-        <div class="acciones">
-          <button type="button" class="btn btn-secundario btn-chico" onclick={() => copiar(reglas, "Reglas copiadas. Pégalas en Firebase.")}><IcoCopiar aria-hidden="true" />Copiar reglas</button>
-        </div>
+        {@render pasosReglas()}
         <p class="aviso pequeno">Al publicarlas, la versión anterior del panel deja de sincronizar: abre en cada dispositivo esta versión y entra con tu cuenta.</p>
       {/if}
     </section>
@@ -337,6 +346,9 @@
   .con-icono :global(svg) { width: 18px; height: 18px; }
   .chip { justify-self: start; white-space: normal; }
   .instrucciones { margin: 0; padding-left: var(--space-lg); display: grid; gap: var(--space-2xs); }
+  .actualizar-reglas { display: grid; gap: var(--space-sm); }
+  .actualizar-reglas summary { cursor: pointer; color: var(--color-ink-2); font-weight: 600; }
+  .actualizar-reglas[open] { gap: var(--space-sm); }
   .reglas, .datos-acceso { margin: 0; padding: var(--space-sm); background: var(--color-paper-2); border-radius: var(--radius-control); font-size: var(--text-xs); overflow-x: auto; max-height: 16rem; white-space: pre; }
   .datos-acceso { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--color-card); }
   .aviso { color: var(--color-warn); }

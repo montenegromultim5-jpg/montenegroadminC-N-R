@@ -1,6 +1,7 @@
 <script lang="ts">
   import { almacen } from "../lib/datos/almacen.svelte";
   import { colaboracion } from "../lib/datos/colaboracion.svelte";
+  import { seguridad } from "../lib/datos/seguridad.svelte";
   import { proximas, type Cita } from "../lib/dominio/agenda";
   import { cobrosPendientes, cobrosPorGrupo } from "../lib/dominio/cobros";
   import { ETAPAS, retraso } from "../lib/dominio/contratos";
@@ -18,7 +19,7 @@
   import DeudaDialogo from "./DeudaDialogo.svelte";
   import {
     IcoAlerta, IcoAnteriorContrato, IcoCobrado, IcoCobros, IcoContratos, IcoImprimir, IcoLugar, IcoNotas, IcoPersonas, IcoReloj,
-    IcoRentas, IcoSesion, IcoSiguiente, IcoCalendario,
+    IcoRentas, IcoSeguro, IcoSesion, IcoSiguiente, IcoCalendario,
   } from "../lib/ui/iconos";
 
   let dialogoAnterior = $state(false);
@@ -46,6 +47,7 @@
     const sinImprimir = activos.filter((ev) => ev.impreso === false && !ev.esEventoSinContrato);
     const notasAtrasadas = e.notasGuardadas.filter((n) => retrasoNota(n, e.config).atrasada);
     const atencion: { texto: string; href: string; tono: Tono; Ico: typeof IcoAlerta }[] = [];
+    if (seguridad.abierta) atencion.push({ texto: "Tu base de Firebase está abierta: cualquiera con la dirección puede ver tus datos. Protégela con tu cuenta", href: "#/ajustes?seccion=cuentas", tono: "rosa", Ico: IcoSeguro });
     if (conRecargo.length) atencion.push({ texto: `${plural(conRecargo.length, "contrato con recargo", "contratos con recargo")} por atraso en el pago`, href: "#/cobros?f=contrato", tono: "rosa", Ico: IcoAlerta });
     if (atrasados.length) atencion.push({ texto: `${plural(atrasados.length, "contrato", "contratos")} con el material atrasado`, href: "#/contratos?f=atrasados", tono: "ambar", Ico: IcoReloj });
     if (sinImprimir.length) atencion.push({ texto: plural(sinImprimir.length, "contrato sin imprimir", "contratos sin imprimir"), href: "#/contratos?f=sin-imprimir", tono: "turquesa", Ico: IcoImprimir });
@@ -59,6 +61,11 @@
       g,
       b, etapas, enProduccion: activos.length, atencion,
     };
+  });
+
+  $effect(() => {
+    void almacen.nube.url;
+    seguridad.revisar();
   });
 
   function tituloDia(f: string): string {

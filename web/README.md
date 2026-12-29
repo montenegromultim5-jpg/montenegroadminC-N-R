@@ -65,6 +65,18 @@ el logo se recortó después a su tamaño.
   trabajo, pagos si se permite, lo que incluye) y `estatus.html?c=<código>` lo muestra.
   Las reglas dejan leer un código pero no listar todos.
 
+## Reglas de Firebase más estrictas (2.5)
+
+`lib/datos/reglas.ts` arma las reglas con el uid del administrador (se copian desde
+Ajustes > Cuentas > Protección de tu base). Desde la 2.5, además de quién lee y escribe:
+la raíz queda cerrada de forma explícita; cada lugar compartido (`equipo/publico`,
+`miembros`, `agenda`, `solicitudes`, `estatus`) solo acepta los campos que usa la app, con
+textos de largo máximo; y un QR solo se lee con un código de 10 a 40 letras y números.
+Lo único que se lee sin cuenta es `equipo/publico` (apiKey y nombre, para la pantalla de
+entrada) y `estatus/<código>` (la página del cliente). Si la base está abierta, Inicio lo
+avisa (`lib/datos/seguridad.svelte.ts`). Las reglas se probaron en el emulador de Firebase:
+el recorrido completo de cuentas y 47 intentos de acceso indebido.
+
 ## Cobros por separado (2.3)
 
 Los saldos se llevan en tres cuentas que nunca se suman entre sí: **Eventos** (contratos),
