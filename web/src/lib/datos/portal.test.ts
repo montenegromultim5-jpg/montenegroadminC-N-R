@@ -72,9 +72,8 @@ describe("portal de clientes", () => {
 
   it("la dirección del QR agrega la base solo si no es la de siempre", () => {
     const cfg = configInicial();
-    expect(urlEstatus("abc234XYZ9", cfg, "https://moneteadmin-default-rtdb.firebaseio.com")).toBe(PAGINA_ESTATUS_DEFAULT + "?c=abc234XYZ9");
-    expect(urlEstatus("abc234XYZ9", cfg, "https://otra-base.firebaseio.com")).toBe(PAGINA_ESTATUS_DEFAULT + "?c=abc234XYZ9&b=otra-base.firebaseio.com");
-    expect(urlEstatus("abc234XYZ9", { ...cfg, paginaEstatus: "https://midominio.mx/estatus" }, "")).toBe("https://midominio.mx/estatus/?c=abc234XYZ9");
+    expect(urlEstatus("abc234XYZ9", cfg)).toBe(PAGINA_ESTATUS_DEFAULT + "?c=abc234XYZ9");
+    expect(urlEstatus("abc234XYZ9", { ...cfg, paginaEstatus: "https://midominio.mx/estatus" })).toBe("https://midominio.mx/estatus/?c=abc234XYZ9");
   });
 });
 

@@ -38,7 +38,8 @@ export function reglasFirebase(adminUid: string): string {
       },
       equipo: {
         admin: {
-          ".read": "auth != null",
+          // solo el propio administrador y los colaboradores activos (una cuenta ajena no ve ni eso)
+          ".read": `auth != null && (data.val() === auth.uid || ${activo("auth.uid")})`,
           ".write": `auth != null && ${A}`,
           ".validate": "newData.isString() && newData.val().length <= 128",
         },

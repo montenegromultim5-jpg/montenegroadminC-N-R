@@ -13,7 +13,8 @@
   let correo = $state("");
   let contrasena = $state("");
   let ver = $state(false);
-  let servidor = $state(servidorDe(almacen.textoNube()));
+  // La dirección de la base no se muestra ni se cambia aquí: es la que quedó guardada en este dispositivo o la de siempre.
+  const servidor = servidorDe(almacen.textoNube());
   let entrando = $state(false);
   let error = $state("");
   let mensaje = $state("");
@@ -97,15 +98,6 @@
       <button type="button" class="btn btn-texto btn-chico olvide" onclick={olvide}>Olvidé mi contraseña</button>
     </form>
 
-    <details class="otra">
-      <summary>Otra base de datos</summary>
-      <div class="campo">
-        <label for="en-servidor">Dirección de la base (Firebase)</label>
-        <input id="en-servidor" class="entrada" type="url" autocapitalize="off" spellcheck="false" bind:value={servidor} />
-        <span class="ayuda">Solo si tu administrador te dio otra. Termina en firebaseio.com.</span>
-      </div>
-    </details>
-
     {#if sinCuenta}
       <div class="sin-cuenta">
         <button type="button" class="btn btn-secundario" onclick={continuarSinCuenta}>Continuar sin cuenta</button>
@@ -130,8 +122,5 @@
   .motivo { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); background: var(--color-warn-weak); color: var(--color-warn); }
   .error { color: var(--color-error); }
   .ok { color: var(--color-success); }
-  .otra { font-size: var(--text-sm); }
-  .otra summary { cursor: pointer; color: var(--color-ink-2); min-height: var(--hit); display: flex; align-items: center; }
-  .otra .campo { margin-top: var(--space-xs); }
   .sin-cuenta { display: grid; gap: var(--space-2xs); justify-items: center; text-align: center; padding-top: var(--space-sm); border-top: 1px solid var(--color-line); }
 </style>

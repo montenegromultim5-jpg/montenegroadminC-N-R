@@ -11,9 +11,9 @@
 
   const params = new URLSearchParams(location.search);
   const codigo = (params.get("c") || "").trim();
-  const hostParam = (params.get("b") || "").trim().toLowerCase();
-  // Solo bases de Firebase (para que nadie pueda usar esta página con datos de otro lado)
-  const host = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebaseio\.com|firebasedatabase\.app)$/.test(hostParam) ? hostParam : new URL(FIREBASE_URL_DEFAULT).host;
+  // Siempre la base del negocio: así nadie puede armar un enlace con esta página que muestre datos falsos
+  // (por ejemplo, otra cuenta para depositar) guardados en una base suya. El parámetro «b» de enlaces viejos se ignora.
+  const host = new URL(FIREBASE_URL_DEFAULT).host;
   const codigoValido = /^[A-Za-z0-9]{6,40}$/.test(codigo);
 
   let fase = $state<Fase>(codigoValido ? "cargando" : "sin-codigo");

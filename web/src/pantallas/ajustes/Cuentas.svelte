@@ -4,7 +4,7 @@
   import { almacen } from "../../lib/datos/almacen.svelte";
   import { acceso, cerrarSesionYSalir, pedirEntrada } from "../../lib/datos/acceso.svelte";
   import { colaboracion, type Solicitud } from "../../lib/datos/colaboracion.svelte";
-  import { activarComoAdmin, baseProtegida, contrasenaSugerida, cuentaDeAdmin } from "../../lib/datos/cuenta";
+  import { activarComoAdmin, baseProtegida, contrasenaSugerida, cuentaDeAdmin, problemaContrasena } from "../../lib/datos/cuenta";
   import { cambiarContrasena, leerConfigNube, recuperarContrasena, sesionGuardada } from "../../lib/datos/nube";
   import { paginaEstatus } from "../../lib/datos/portal.svelte";
   import { reglasFirebase } from "../../lib/datos/reglas";
@@ -33,7 +33,8 @@
     if (!servidor) return (errorAlta = "Primero conecta la nube en Ajustes > Nube.");
     if (!apiKey) return (errorAlta = "Pega la configuración de tu app web de Firebase (trae la apiKey, empieza con AIza).");
     if (!nombre.trim() || !correo.trim()) return (errorAlta = "Escribe tu nombre y tu correo.");
-    if (contrasena.length < 6) return (errorAlta = "La contraseña debe tener al menos 6 caracteres.");
+    if (crear && problemaContrasena(contrasena, correo)) return (errorAlta = problemaContrasena(contrasena, correo));
+    if (!crear && !contrasena) return (errorAlta = "Escribe tu contraseña.");
     trabajando = true;
     try {
       const s = await cuentaDeAdmin(correo, contrasena, apiKey, crear);
@@ -55,7 +56,8 @@
   async function guardarContrasena() {
     const s = sesionGuardada();
     if (!s) return;
-    if (nuevaContrasena.length < 6) return avisos.error("La contraseña debe tener al menos 6 caracteres.");
+    const problema = problemaContrasena(nuevaContrasena, s.correo);
+    if (problema) return avisos.error(problema);
     cambiando = true;
     try {
       await cambiarContrasena(s, nuevaContrasena);
@@ -117,7 +119,8 @@
     e.preventDefault();
     errorColab = "";
     if (!alta.nombre.trim() || !alta.correo.trim()) return (errorColab = "Escribe el nombre y el correo de tu colaborador.");
-    if (alta.contrasena.length < 6) return (errorColab = "La contraseña debe tener al menos 6 caracteres.");
+    const problema = problemaContrasena(alta.contrasena, alta.correo);
+    if (problema) return (errorColab = problema);
     creando = true;
     try {
       await colaboracion.crearColaborador(alta);
@@ -197,7 +200,7 @@
         <div class="rejilla-2">
           <div class="campo"><label for="cu-nombre">Tu nombre</label><input id="cu-nombre" class="entrada" bind:value={nombre} autocomplete="name" /></div>
           <div class="campo"><label for="cu-correo">Correo</label><input id="cu-correo" class="entrada" type="email" autocomplete="username" bind:value={correo} /></div>
-          <div class="campo"><label for="cu-pass">Contraseña (6 o más)</label><input id="cu-pass" class="entrada" type="password" autocomplete="new-password" bind:value={contrasena} /></div>
+          <div class="campo"><label for="cu-pass">Contraseña (8 o más, letras y números)</label><input id="cu-pass" class="entrada" type="password" autocomplete="new-password" bind:value={contrasena} /></div>
         </div>
         {#if errorAlta}<p class="error pequeno" role="alert">{errorAlta}</p>{/if}
         <div class="acciones">
@@ -217,7 +220,7 @@
     </dl>
     {#if formaContrasena}
       <form class="fila-forma" onsubmit={(e) => { e.preventDefault(); guardarContrasena(); }}>
-        <div class="campo"><label for="cu-nueva">Contraseña nueva</label><input id="cu-nueva" class="entrada" type="password" autocomplete="new-password" bind:value={nuevaContrasena} /></div>
+        <div class="campo"><label for="cu-nueva">Contraseña nueva (8 o más, letras y números)</label><input id="cu-nueva" class="entrada" type="password" autocomplete="new-password" bind:value={nuevaContrasena} /></div>
         <button type="submit" class="btn btn-primario" disabled={cambiando} aria-busy={cambiando}>Guardar</button>
         <button type="button" class="btn btn-secundario" onclick={() => (formaContrasena = false)}>Cancelar</button>
       </form>

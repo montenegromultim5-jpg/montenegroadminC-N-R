@@ -111,3 +111,20 @@ notas naranja, rentas azul, costos ámbar y ajustes gris. Los colores están en
 Los colores de `src/estilos/tokens.css` van en hex (sRGB): el generador de PDF
 (html2canvas) no entiende `oklch()` ni `lab()` y deja la hoja en blanco. Si agregas
 colores nuevos a los documentos impresos, úsalos también en hex.
+
+## Seguridad (2.6)
+
+Revisión de riesgos y lo que se cerró:
+
+- **Sin dirección de la base a la vista.** La pantalla de entrada ya no tiene «Otra base de datos» y Ajustes > Nube no muestra la URL cuando hay sesión. La página de estatus siempre lee la base del negocio: un enlace con `&b=otra-base` ya no sirve para mostrar datos falsos con tu logo.
+- **Contraseñas nuevas más fuertes:** 8 o más, con letras y números, sin las más usadas ni el propio correo (`problemaContrasena` en `cuenta.ts`). Las que ya existen siguen sirviendo.
+- **Sesión que se cierra sola** si cambias la contraseña o desactivas/borras la cuenta (el token ya no se renueva y la app vuelve a la entrada). Para sacar a alguien de todos sus dispositivos: cambia su contraseña o desactívalo.
+- **Reglas:** una cuenta ajena creada con la apiKey pública ya no puede leer ni el uid del administrador (`equipo/admin` solo lo leen el admin y los colaboradores activos). Probado en el emulador: 53 intentos de abuso.
+- **Política de seguridad (CSP)** en el panel y en la página de estatus (`vite.seguridad.ts`): solo corren los scripts propios (por huella sha256), la página solo puede hablar con Firebase, el acceso de Google y Google Docs, y no acepta plugins ni `<base>`. Si alguien lograra meter código, el navegador no lo ejecuta ni deja mandar los datos a otro servidor. En la APK se quita (Capacitor mete su propio código y ahí solo corren los archivos de la app).
+- **No se abre dentro de un marco** de otra página (contra engaños de «toca aquí»).
+- **Generador de PDF propio:** `vite.pdf.config.ts` arma `vendor/html2pdf.bundle.min.js` desde el código de html2pdf 0.14 con jsPDF 4.2.1, DOMPurify 3.5.2 y html2canvas 1.4.1 (el archivo armado del paquete traía versiones con fallas conocidas; `npm audit` queda en 0). Se publica junto a la página; ya no se usa cdnjs. Si la página se abre desde un archivo suelto, baja la copia de GitHub Pages con huella SRI.
+- **APK:** sin respaldo automático de Android (`allowBackup=false` y `sin_respaldo.xml`), para que la sesión no se copie a otro teléfono.
+
+Para publicar: además de `index.html` y `estatus/index.html`, sube `dist/vendor/html2pdf.bundle.min.js` como `vendor/html2pdf.bundle.min.js` en la raíz de `main`.
+
+Pruebas: `seguridad.test.ts` (contraseñas, CSP, reglas) y, de punta a punta, ataques a la página compilada (script inyectado, `onerror`, envío de datos a otro servidor, marco, base falsa en el estatus, contraseñas débiles, copia del PDF alterada).

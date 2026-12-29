@@ -107,7 +107,7 @@ async function confirmarCuenta(s: SesionNube, c: Cuenta): Promise<void> {
     }
   } catch (e) {
     const m = (e as Error).message || "";
-    if (/desactivada|no pertenece/.test(m)) {
+    if (/desactivada|no pertenece|venció/.test(m)) {
       salir();
       almacen.cuenta = null;
       pedirEntrada(m);

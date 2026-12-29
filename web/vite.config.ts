@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 import type { Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import { CSP_PANEL, generadorPdfPropio, politicaDeSeguridad } from "./vite.seguridad.ts";
 
 // La firma de diseño (Hallmark) va en la primera línea del CSS. El minificador quita los comentarios,
 // así que se toma de app.css antes de compilarlo y se pone de vuelta al inicio del CSS final,
@@ -33,7 +34,7 @@ function selloDeDiseno(): Plugin {
 // funciona abierto desde el disco, en GitHub Pages y dentro de la APK.
 export default defineConfig({
   base: "./",
-  plugins: [selloDeDiseno(), svelte(), viteSingleFile({ removeViteModuleLoader: true })],
+  plugins: [selloDeDiseno(), svelte(), viteSingleFile({ removeViteModuleLoader: true }), politicaDeSeguridad(CSP_PANEL), generadorPdfPropio()],
   build: {
     target: "es2020",
     assetsInlineLimit: 100_000_000,

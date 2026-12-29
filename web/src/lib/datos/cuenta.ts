@@ -2,7 +2,7 @@
 // Cada colaborador tiene sus propios datos (precios, paquetes, contratos) y comparte contigo solo el calendario.
 import { FIREBASE_URL_DEFAULT } from "../dominio/predeterminados";
 import { primerNombre } from "../dominio/texto";
-import { ClienteNube, cerrarSesion, crearCuenta, iniciarSesion, leerConfigNube, tokenVigente, usarSesion, type SesionNube } from "./nube";
+import { ClienteNube, ErrorNube, cerrarSesion, crearCuenta, iniciarSesion, leerConfigNube, tokenVigente, usarSesion, type SesionNube } from "./nube";
 
 export type Rol = "admin" | "colaborador";
 
@@ -124,7 +124,14 @@ export async function entrar(correo: string, contrasena: string, servidor: strin
 export async function rolDe(s: SesionNube, servidor: string, pub?: DatosPublicos | null): Promise<Cuenta> {
   const cliente = new ClienteNube(servidor, () => tokenVigente(s));
   const uid = s.uid || "";
-  const admin = String((await cliente.leer(R_ADMIN)) || "");
+  // Con las reglas nuevas, una cuenta que no es del panel (o desactivada) no puede leer quién es el administrador:
+  // se sigue y abajo se le dice por qué no puede entrar.
+  let admin = "";
+  try {
+    admin = String((await cliente.leer(R_ADMIN)) || "");
+  } catch (e) {
+    if (!(e instanceof ErrorNube) || e.tipo !== "permiso") throw e;
+  }
   const base = { uid, correo: s.correo, servidor, adminUid: admin, adminNombre: primerNombre(pub?.nombre) || "el administrador", negocio: pub?.negocio || "" };
   if (admin && admin === uid) return { ...base, rol: "admin", nombre: pub?.nombre || s.correo };
   let m: Miembro | null = null;
@@ -175,6 +182,19 @@ export async function baseProtegida(servidor: string): Promise<boolean | null> {
   } catch {
     return null;
   }
+}
+
+/** Contraseñas nuevas (tuya, de colaboradores o al cambiarla): 8 o más, con letras y números, y que no sean de las más usadas.
+ *  Regresa "" si está bien, o el motivo. Las contraseñas que ya existen siguen sirviendo para entrar. */
+export function problemaContrasena(c: string, correo = ""): string {
+  if (c.length < 8) return "La contraseña debe tener al menos 8 caracteres.";
+  if (!/[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(c) || !/[0-9]/.test(c)) return "La contraseña debe llevar letras y números.";
+  const n = c.toLowerCase();
+  const comunes = ["12345678", "123456789", "1234567890", "password", "contraseña", "qwerty12", "abc12345", "montenegro", "fotografia", "fotos123", "admin123", "12345abc"];
+  if (comunes.some((x) => n.includes(x)) || /^(.)\1+$/.test(n)) return "Esa contraseña es muy fácil de adivinar. Usa otra.";
+  const usuario = correo.split("@")[0].toLowerCase();
+  if (usuario.length >= 4 && n.includes(usuario)) return "La contraseña no debe llevar tu correo.";
+  return "";
 }
 
 /** Contraseña fácil de dictar: dos palabras y cuatro números. */

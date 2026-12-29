@@ -51,22 +51,47 @@ export async function imprimir(doc: Documento, titulo: string): Promise<void> {
   imprimirPagina(titulo);
 }
 
+/** Copia propia de html2pdf: va junto a la página (GitHub Pages) y dentro de la APK. */
+export const PDF_LOCAL = "vendor/html2pdf.bundle.min.js";
+/** Si la página se abre desde un archivo suelto (sin la carpeta vendor), se baja la misma copia de tu GitHub Pages.
+ *  Con la huella, el navegador lo rechaza si alguien lo cambió. */
+export const PDF_RESPALDO = "https://montenegromultim5-jpg.github.io/montenegroadminC-N-R/vendor/html2pdf.bundle.min.js";
+declare const __PDF_HUELLA__: string | undefined;
+const PDF_HUELLA = typeof __PDF_HUELLA__ === "string" ? __PDF_HUELLA__ : "";
+
+function cargarScript(src: string, huella?: string): Promise<void> {
+  return new Promise((ok, mal) => {
+    const s = document.createElement("script");
+    if (huella) {
+      s.integrity = huella;
+      s.crossOrigin = "anonymous";
+    }
+    s.src = src;
+    s.onload = () => ok();
+    s.onerror = () => {
+      s.remove();
+      mal(new Error(src));
+    };
+    document.head.appendChild(s);
+  });
+}
+
 let cargaPdf: Promise<unknown> | null = null;
 function cargarHtml2pdf(): Promise<unknown> {
   const w = window as unknown as { html2pdf?: unknown };
   if (w.html2pdf) return Promise.resolve(w.html2pdf);
   if (!cargaPdf) {
-    cargaPdf = new Promise((ok, mal) => {
-      const s = document.createElement("script");
-      // En la app va incluida (sin internet); en el navegador se descarga la primera vez
-      s.src = ES_APP ? "vendor/html2pdf.bundle.min.js" : "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-      s.onload = () => ok(w.html2pdf);
-      s.onerror = () => {
+    cargaPdf = cargarScript(PDF_LOCAL)
+      .catch(() => {
+        // sin huella (modo de desarrollo) no se baja nada de fuera
+        if (ES_APP || !PDF_HUELLA) throw new Error("sin copia local");
+        return cargarScript(PDF_RESPALDO, PDF_HUELLA);
+      })
+      .then(() => w.html2pdf)
+      .catch(() => {
         cargaPdf = null;
-        mal(new Error("No se pudo cargar el generador de PDF. Revisa tu conexión o usa Imprimir > Guardar como PDF."));
-      };
-      document.head.appendChild(s);
-    });
+        throw new Error("No se pudo cargar el generador de PDF. Revisa tu conexión o usa Imprimir > Guardar como PDF.");
+      });
   }
   return cargaPdf;
 }
@@ -89,6 +114,11 @@ export async function descargarPdf(doc: Documento, nombreArchivo: string): Promi
   const pdf = doc.tipo === "nota"
     ? { margin: 0, jsPDF: { unit: "mm", format: [101.6, 152.4], orientation: "portrait" } }
     : { margin: [8, 8, 8, 8], jsPDF: { unit: "mm", format: "letter", orientation: "portrait" } };
+  // html2canvas mide la altura de las letras con un <img> suelto dentro de un <div> sin id ni clase que pone en <body>;
+  // con nuestro img { display: block } la medida sale mal y el texto queda unos píxeles abajo (y se corta al final de la hoja).
+  const medida = document.createElement("style");
+  medida.textContent = "body > div:not([id]):not([class]) > img { display: inline !important; vertical-align: baseline !important; }";
+  document.head.append(medida);
   let blob: Blob;
   try {
     blob = await html2pdf()
@@ -101,6 +131,7 @@ export async function descargarPdf(doc: Documento, nombreArchivo: string): Promi
   } finally {
     // Si html2pdf falla a medio camino deja su capa transparente encima de todo y la pantalla ya no responde
     document.querySelectorAll(".html2pdf__overlay").forEach((n) => n.remove());
+    medida.remove();
   }
   await guardarArchivo(nombreArchivo, blob);
 }

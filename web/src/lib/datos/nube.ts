@@ -74,7 +74,8 @@ function mensajeError(codigo: string): string {
   if (/TOO_MANY_ATTEMPTS/.test(codigo)) return "Demasiados intentos. Espera unos minutos.";
   if (/EMAIL_EXISTS/.test(codigo)) return "Ya existe una cuenta con ese correo.";
   if (/INVALID_EMAIL/.test(codigo)) return "Ese correo no es válido.";
-  if (/WEAK_PASSWORD/.test(codigo)) return "La contraseña debe tener al menos 6 caracteres.";
+  if (/WEAK_PASSWORD|PASSWORD_DOES_NOT_MEET_REQUIREMENTS/.test(codigo)) return "La contraseña no cumple lo que pide Firebase: usa 8 o más caracteres, con letras y números.";
+  if (/ADMIN_ONLY_OPERATION/.test(codigo)) return "Firebase no deja crear cuentas desde la app. Para dar de alta a alguien, prende «Habilitar creación (registro)» en Authentication > Configuración > Acciones del usuario, y apágalo al terminar.";
   if (/API_KEY|CONFIGURATION_NOT_FOUND|OPERATION_NOT_ALLOWED|PASSWORD_LOGIN_DISABLED/.test(codigo)) return "Firebase no tiene activado el acceso con correo y contraseña, o la apiKey no es correcta.";
   if (/Failed to fetch|NetworkError|Load failed/i.test(codigo)) return "Sin conexión a internet. Revisa la señal e intenta de nuevo.";
   return "No se pudo completar (" + codigo + ").";
@@ -143,7 +144,12 @@ export async function tokenVigente(s: SesionNube): Promise<string> {
     body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(s.refreshToken)}`,
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error("La sesión venció; vuelve a iniciar sesión.");
+  // 400 con estos códigos: la sesión ya no sirve (cambiaron la contraseña, desactivaron o borraron la cuenta).
+  // Otro error (sin señal, Google caído) no cierra la sesión: se vuelve a intentar después.
+  const codigo = String(d?.error?.message || "");
+  if (!r.ok && /TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_DISABLED|USER_NOT_FOUND|INVALID_GRANT_TYPE|PROJECT_NUMBER_MISMATCH/.test(codigo))
+    throw new Error("La sesión venció; vuelve a iniciar sesión.");
+  if (!r.ok) throw new Error("No se pudo renovar la sesión (" + (codigo || r.status) + "). Se intentará de nuevo.");
   s.idToken = d.id_token;
   s.refreshToken = d.refresh_token || s.refreshToken;
   s.vence = Date.now() + (Number(d.expires_in) || 3600) * 1000 - 60_000;

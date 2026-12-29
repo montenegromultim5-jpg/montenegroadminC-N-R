@@ -52,14 +52,13 @@
     <strong>{titulo}</strong>
     {#if nube.estado !== "en-linea" && nube.estado !== "local"}<span class="pequeno">{nube.detalle}</span>{/if}
     {#if nube.ultima}<span class="pequeno tenue">Último cambio recibido o enviado {hace(nube.ultima)}.</span>{/if}
-    {#if nube.url}<span class="pequeno tenue url">{nube.url}</span>{/if}
   </span>
 </div>
 
 {#if almacen.cuenta}
 <section class="seccion" aria-labelledby="t-conexion">
   <h3 id="t-conexion">Conexión</h3>
-  <p class="tenue pequeno">Tu cuenta usa la base <span class="url">{almacen.cuenta.servidor}</span>. Para usar otra, cierra sesión en Ajustes &gt; Cuentas.</p>
+  <p class="tenue pequeno">Tu cuenta está conectada a la base de tu negocio. Solo entra quien tiene correo y contraseña.</p>
   <div class="acciones"><button type="button" class="btn btn-secundario" onclick={() => almacen.conectar()}>Volver a conectar</button></div>
 </section>
 {:else}
@@ -99,6 +98,5 @@
   .estado-nube[data-estado="sin-conexion"] .icono { color: var(--color-warn); }
   .estado-nube[data-estado="error"] .icono { color: var(--color-error); }
   .textos { display: grid; gap: var(--space-3xs); min-width: 0; }
-  .url { overflow-wrap: anywhere; }
   .ir-cuentas { justify-self: start; }
 </style>

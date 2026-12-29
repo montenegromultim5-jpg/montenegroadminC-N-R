@@ -1,12 +1,13 @@
 {
   "name": "montenegro-panel",
   "private": true,
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Panel de Montenegro Multimedia: contratos, cobros, agenda, notas, rentas y costos. Compila a un solo index.html.",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build -c vite.estatus.config.ts",
+    "build": "vite build -c vite.pdf.config.ts && vite build && vite build -c vite.estatus.config.ts",
+    "build:pdf": "vite build -c vite.pdf.config.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "build:panel": "vite build",
@@ -15,6 +16,7 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "^22.20.8",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "typescript": "^5.9.3",
@@ -25,7 +27,10 @@
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
     "@lucide/svelte": "^1.89.0",
-    "html2pdf.js": "^0.10.1",
+    "dompurify": "^3.5.2",
+    "html2canvas": "^1.4.1",
+    "html2pdf.js": "^0.14.0",
+    "jspdf": "^4.2.1",
     "uqr": "^0.1.3"
   }
 }

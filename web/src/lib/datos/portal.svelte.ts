@@ -4,7 +4,6 @@
 import { estadoDeuda, pagosDe } from "../dominio/contratos";
 import { num } from "../dominio/dinero";
 import { totalesNota } from "../dominio/notas";
-import { FIREBASE_URL_DEFAULT } from "../dominio/predeterminados";
 import { extraerPuntosDeTexto } from "../dominio/puntos";
 import { primerNombre } from "../dominio/texto";
 import type { Config, Evento, Nota } from "../dominio/tipos";
@@ -149,17 +148,10 @@ export function paginaEstatus(config: Config): string {
   return PAGINA_ESTATUS_DEFAULT;
 }
 
-/** Dirección que va en el QR. Si la base no es la de siempre, se agrega cuál es. */
-export function urlEstatus(codigo: string, config: Config = almacen.estado.config, servidor = servidorActual()): string {
-  let extra = "";
-  try {
-    const host = new URL(servidor).host;
-    if (host && host !== new URL(FIREBASE_URL_DEFAULT).host) extra = "&b=" + encodeURIComponent(host);
-  } catch {
-    /* sin servidor: el QR usa la base de siempre */
-  }
+/** Dirección que va en el QR. La página de estatus siempre lee la base del negocio. */
+export function urlEstatus(codigo: string, config: Config = almacen.estado.config): string {
   const pagina = paginaEstatus(config);
-  return `${pagina}${pagina.includes("?") ? "&" : "?"}c=${codigo}${extra}`;
+  return `${pagina}${pagina.includes("?") ? "&" : "?"}c=${codigo}`;
 }
 
 // ---------------- Códigos y publicación ----------------
