@@ -21,4 +21,4 @@
     <span class="ayuda">Antes: 5 días.</span>
   </div>
 </div>
-<p class="tenue pequeno">Los recargos por pagos atrasados (10% cada 30 días) se manejan en cada contrato.</p>
+<p class="tenue pequeno">Los recargos por no liquidar (10% cada 30 días) empiezan a contar el día en que marcas el material como listo, y se manejan en cada contrato.</p>

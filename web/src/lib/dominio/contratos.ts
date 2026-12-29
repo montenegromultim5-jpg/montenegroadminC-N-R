@@ -86,19 +86,40 @@ export interface EstadoDeuda {
   recargo: number;
   totalConRecargo: number;
   moroso3Meses: boolean;
+  /** Días desde el evento (para avisar del material atrasado) */
   diasPasados: number;
+  /** Día desde el que corren los recargos: cuando el material quedó listo. Vacío si todavía no está listo. */
+  inicioRecargos: string;
+  /** Días desde que el material quedó listo */
+  diasDesdeListo: number;
+  /** Los recargos los fijaste a mano con "Agregar uno" o "Quitar uno" */
+  recargosManuales: boolean;
 }
 
-/** Recargo del 10% por cada 30 días sin liquidar después del evento (o el número que se haya fijado a mano). */
+/** Cada cuántos días sin liquidar se suma un recargo del 10%. */
+export const DIAS_POR_RECARGO = 30;
+
+/** Desde cuándo corren los recargos: el día en que marcaste el material como listo.
+ *  Los contratos que ya estaban en "Listo" antes de guardar ese día cuentan desde el evento, como antes. */
+export function inicioRecargos(ev: Pick<Evento, "estadoMaterial" | "fechaListo" | "fecha">): string {
+  if (ev.estadoMaterial !== "listo") return "";
+  return ev.fechaListo || ev.fecha || "";
+}
+
+/** Recargo del 10% por cada 30 días sin liquidar desde que el material está listo (o el número que se haya fijado a mano). */
 export function estadoDeuda(ev: Evento, hoy = new Date()): EstadoDeuda {
   const pagado = totalAbonado(ev);
   const deudaBase = Math.max(0, redondear(num(ev.total) - pagado));
   const d = diasHasta(ev.fecha, hoy);
   const diasPasados = d < 0 ? -d : 0;
+  const inicio = inicioRecargos(ev);
+  const desde = inicio ? diasHasta(inicio, hoy) : 0;
+  const diasDesdeListo = desde < 0 ? -desde : 0;
+  const recargosManuales = typeof ev.sancionesAplicadas === "number";
   if (deudaBase <= 0 || ev.estadoMaterial === "entregado") {
-    return { deudaBase: 0, totalAbonado: pagado, numSanciones: 0, montoPorSancion: 0, recargo: 0, totalConRecargo: 0, moroso3Meses: false, diasPasados };
+    return { deudaBase: 0, totalAbonado: pagado, numSanciones: 0, montoPorSancion: 0, recargo: 0, totalConRecargo: 0, moroso3Meses: false, diasPasados, inicioRecargos: inicio, diasDesdeListo, recargosManuales };
   }
-  const numSanciones = typeof ev.sancionesAplicadas === "number" ? ev.sancionesAplicadas : Math.floor(diasPasados / 30);
+  const numSanciones = recargosManuales ? (ev.sancionesAplicadas as number) : Math.floor(diasDesdeListo / DIAS_POR_RECARGO);
   const montoPorSancion = Math.round(deudaBase * 0.1);
   const recargo = montoPorSancion * numSanciones;
   return {
@@ -110,7 +131,22 @@ export function estadoDeuda(ev: Evento, hoy = new Date()): EstadoDeuda {
     totalConRecargo: deudaBase + recargo,
     moroso3Meses: numSanciones >= 3 || ev.marcadoNoPagado3M === true,
     diasPasados,
+    inicioRecargos: inicio,
+    diasDesdeListo,
+    recargosManuales,
   };
+}
+
+/** Al cambiar de etapa: al marcar "Listo" se guarda el día (si no lo tenía); al regresar a una etapa anterior se borra. */
+export function aplicarEtapa(ev: Evento, nueva: EstadoMaterial, hoy = fechaLocalISO()): void {
+  ev.estadoMaterial = nueva;
+  if (nueva === "listo") {
+    if (!ev.fechaListo) ev.fechaListo = hoy;
+  } else if (nueva === "entregado") {
+    ev.fechaEntregado = hoy;
+  } else {
+    delete ev.fechaListo;
+  }
 }
 
 export function ajustarSanciones(ev: Evento, delta: number, hoy = new Date()): number {

@@ -75,6 +75,17 @@ distintas, y "Cobrado en el mes" cuenta solo pagos de eventos y notas (lo que pa
 personas se ve en su tarjeta). Las funciones están en `lib/dominio/cobros.ts`
 (`cobrosPorGrupo`, `deudasPorPersona`) y `lib/dominio/finanzas.ts`.
 
+## Recargos desde que el material está listo (2.4)
+
+Los recargos del 10% por no liquidar (uno cada 30 días) ya no cuentan desde el evento:
+empiezan el día en que se marca el material como **Listo para entregar**. Ese día se
+guarda en el contrato (`fechaListo`) y se puede corregir en "Listo desde". Mientras el
+material está por iniciar, en edición o en selección no corre ningún recargo; si se
+regresa a una de esas etapas, el día se borra. Los contratos que ya estaban listos sin
+día guardado cuentan desde el evento, como antes. Los recargos fijados a mano se
+respetan, y con "Contarlos solos" se vuelve al cálculo automático
+(`lib/dominio/contratos.ts`: `estadoDeuda`, `aplicarEtapa`).
+
 ## Un color por tipo de cosa
 
 Cada tipo de cosa tiene su color en toda la app (menú, encabezados, etiquetas y tarjetas):

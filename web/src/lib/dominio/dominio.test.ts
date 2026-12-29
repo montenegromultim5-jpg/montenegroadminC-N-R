@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agregarAbono, disponibilidad, estadoDeuda, faltantesDeEquipo, inversionEfectiva, liquidar, retraso, saldoBase, textosHorario } from "./contratos";
+import { agregarAbono, aplicarEtapa, disponibilidad, estadoDeuda, faltantesDeEquipo, inversionEfectiva, liquidar, retraso, saldoBase, textosHorario } from "./contratos";
 import { balance } from "./finanzas";
 import { abonarDeuda, cobrosPendientes, cobrosPorGrupo, deudasPorPersona, fraseDeuda, nuevaDeuda, restaDeudor } from "./cobros";
 import { diasHasta, fechaLocalISO } from "./fechas";
@@ -48,13 +48,41 @@ describe("pagos y saldo del contrato", () => {
 });
 
 describe("recargos del 10% por atraso", () => {
-  it("cuenta un recargo por cada 30 días después del evento", () => {
-    const d = estadoDeuda(contrato({ fecha: "2026-09-30", abonos: [{ fecha: "2026-09-01", monto: 5000 }] }), HOY);
-    expect(d.diasPasados).toBe(69);
+  it("cuenta un recargo por cada 30 días desde que el material quedó listo", () => {
+    const d = estadoDeuda(contrato({ fecha: "2026-08-01", estadoMaterial: "listo", fechaListo: "2026-09-30", abonos: [{ fecha: "2026-07-01", monto: 5000 }] }), HOY);
+    expect(d.diasPasados).toBe(129);
+    expect(d.diasDesdeListo).toBe(69);
+    expect(d.inicioRecargos).toBe("2026-09-30");
     expect(d.numSanciones).toBe(2);
     expect(d.montoPorSancion).toBe(500);
     expect(d.totalConRecargo).toBe(6000);
     expect(d.moroso3Meses).toBe(false);
+  });
+  it("mientras el material no está listo no corren recargos, aunque el evento ya pasó", () => {
+    for (const estadoMaterial of ["pendiente", "proceso", "seleccion"] as const) {
+      const d = estadoDeuda(contrato({ fecha: "2026-06-01", estadoMaterial, abonos: [{ fecha: "2026-05-01", monto: 5000 }] }), HOY);
+      expect(d.numSanciones).toBe(0);
+      expect(d.inicioRecargos).toBe("");
+      expect(d.deudaBase).toBe(5000);
+    }
+  });
+  it("al marcar listo guarda el día; regresar a una etapa anterior lo borra; entregar lo conserva", () => {
+    const ev = contrato({ fecha: "2026-06-01", estadoMaterial: "proceso" });
+    aplicarEtapa(ev, "listo", "2026-12-01");
+    expect(ev.fechaListo).toBe("2026-12-01");
+    aplicarEtapa(ev, "listo", "2026-12-05");
+    expect(ev.fechaListo).toBe("2026-12-01");
+    aplicarEtapa(ev, "entregado", "2026-12-07");
+    expect([ev.fechaListo, ev.fechaEntregado]).toEqual(["2026-12-01", "2026-12-07"]);
+    aplicarEtapa(ev, "proceso", "2026-12-08");
+    expect(ev.fechaListo).toBeUndefined();
+  });
+  it("un contrato que ya estaba listo sin día guardado cuenta desde el evento, como antes", () => {
+    expect(estadoDeuda(contrato({ fecha: "2026-09-30", estadoMaterial: "listo", abonos: [{ fecha: "2026-09-01", monto: 5000 }] }), HOY).numSanciones).toBe(2);
+  });
+  it("los recargos fijados a mano se respetan", () => {
+    const d = estadoDeuda(contrato({ fecha: "2026-06-01", estadoMaterial: "proceso", sancionesAplicadas: 1 }), HOY);
+    expect([d.numSanciones, d.recargosManuales]).toEqual([1, true]);
   });
   it("sin recargos si ya se entregó o está pagado", () => {
     expect(estadoDeuda(contrato({ fecha: "2026-01-01", estadoMaterial: "entregado" }), HOY).numSanciones).toBe(0);

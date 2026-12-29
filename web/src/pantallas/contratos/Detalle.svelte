@@ -1,12 +1,12 @@
 <script lang="ts">
   import { almacen } from "../../lib/datos/almacen.svelte";
   import {
-    alternarPrioridad, borrarPago, cambiarEtapa, cambiarRecargos, contrato, editarContrato, eliminarContrato, liquidarContrato, marcarImpreso, registrarPago,
+    alternarPrioridad, borrarPago, cambiarEtapa, cambiarFechaListo, cambiarRecargos, contrato, recargosAutomaticos, editarContrato, eliminarContrato, liquidarContrato, marcarImpreso, registrarPago,
   } from "../../lib/datos/acciones";
-  import { ETAPAS, equipoTexto, estadoDeuda, inversionEfectiva, pagosDe, textosHorario } from "../../lib/dominio/contratos";
+  import { DIAS_POR_RECARGO, ETAPAS, equipoTexto, estadoDeuda, inversionEfectiva, pagosDe, textosHorario } from "../../lib/dominio/contratos";
   import { dinero, num } from "../../lib/dominio/dinero";
   import { calendarDeEvento, urlMaps, whatsappCobroContrato, whatsappReciboAbono } from "../../lib/dominio/enlaces";
-  import { fechaCorta, fechaLarga, fechaLocalISO, relativo } from "../../lib/dominio/fechas";
+  import { fechaCorta, fechaLarga, fechaLocalISO, relativo, sumarDias } from "../../lib/dominio/fechas";
   import { extraerPuntosDeTexto } from "../../lib/dominio/puntos";
   import type { Sesion } from "../../lib/dominio/tipos";
   import { abrirExterno } from "../../lib/app/puente";
@@ -161,13 +161,27 @@
       {#if deuda && deuda.numSanciones > 0}
         <div class="recargo">
           <p><strong>{deuda.numSanciones} {deuda.numSanciones === 1 ? "recargo" : "recargos"} del 10% por atraso</strong>: {dinero(deuda.recargo)}. Con recargos debe {dinero(deuda.totalConRecargo)}.</p>
+          {#if deuda.recargosManuales}
+            <p class="pequeno">Los fijaste a mano. <button type="button" class="btn btn-texto btn-chico tono-rosa" onclick={() => recargosAutomaticos(ev.id)}>Contarlos solos desde que quedó listo</button></p>
+          {:else if deuda.inicioRecargos}
+            <p class="pequeno">El material está listo desde el {fechaCorta(deuda.inicioRecargos)}: van {deuda.diasDesdeListo} días sin liquidar.</p>
+          {/if}
           <div class="acciones">
             <button type="button" class="btn btn-secundario btn-chico" onclick={() => cambiarRecargos(ev.id, -1)} aria-label="Quitar un recargo">Quitar uno</button>
             <button type="button" class="btn btn-secundario btn-chico" onclick={() => cambiarRecargos(ev.id, 1)} aria-label="Agregar un recargo">Agregar uno</button>
           </div>
         </div>
-      {:else if deuda && deuda.deudaBase > 0 && deuda.diasPasados > 0}
-        <p class="tenue pequeno">Pasaron {deuda.diasPasados} días del evento. Cada 30 días sin liquidar se suma un recargo del 10%. <button type="button" class="btn btn-texto btn-chico tono-rosa" onclick={() => cambiarRecargos(ev.id, 1)}>Aplicar recargo ahora</button></p>
+      {:else if deuda && deuda.deudaBase > 0}
+        <p class="tenue pequeno">
+          {#if deuda.recargosManuales}
+            Quitaste los recargos a mano. <button type="button" class="btn btn-texto btn-chico tono-rosa" onclick={() => recargosAutomaticos(ev.id)}>Contarlos solos desde que quedó listo</button>
+          {:else if deuda.inicioRecargos}
+            El material está listo desde el {fechaCorta(deuda.inicioRecargos)}. Si no liquida, el primer recargo del 10% se suma el {fechaCorta(sumarDias(deuda.inicioRecargos, DIAS_POR_RECARGO))}.
+            <button type="button" class="btn btn-texto btn-chico tono-rosa" onclick={() => cambiarRecargos(ev.id, 1)}>Aplicar recargo ahora</button>
+          {:else}
+            Los recargos del 10% empiezan a contar cuando marques el material como <strong>listo</strong>: uno por cada {DIAS_POR_RECARGO} días sin liquidar.
+          {/if}
+        </p>
       {/if}
 
       {#if pagos.length}
@@ -250,6 +264,13 @@
           {/each}
         </div>
         {#if ev.estadoMaterial === "entregado" && ev.fechaEntregado}<p class="tenue pequeno">Entregado el {fechaCorta(ev.fechaEntregado)}.</p>{/if}
+        {#if ev.estadoMaterial === "listo"}
+          <div class="campo">
+            <label for="listo-desde">Listo desde</label>
+            <input id="listo-desde" class="entrada" type="date" value={ev.fechaListo || ev.fecha} max={fechaLocalISO()} aria-describedby="listo-ayuda" onchange={(e) => cambiarFechaListo(ev.id, e.currentTarget.value)} />
+            <span id="listo-ayuda" class="ayuda">{ev.fechaListo ? "Los recargos por no liquidar se cuentan desde este día." : "Este contrato ya estaba listo antes; corrige el día si quieres, y los recargos se cuentan desde ahí."}</span>
+          </div>
+        {/if}
         <div class="campo">
           <label for="fotos-sel">Fotos seleccionadas por el cliente</label>
           <input id="fotos-sel" class="entrada" bind:value={fotos} placeholder="Códigos o números de foto" onchange={() => editarContrato(ev.id, { fotosSeleccionadas: fotos.trim() })} />

@@ -60,6 +60,8 @@ export interface Evento extends ConExtras {
   abonos?: Abono[];
   saldo?: number;
   estadoMaterial?: EstadoMaterial;
+  /** Nuevo (2.4): día en que se marcó el material como listo; desde ahí corren los recargos por no liquidar */
+  fechaListo?: string;
   fechaEntregado?: string;
   prioridad?: Prioridad;
   impreso?: boolean;

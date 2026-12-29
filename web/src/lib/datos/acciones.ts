@@ -1,6 +1,6 @@
 // Todo lo que modifica datos pasa por aquí: aplica las reglas, marca la hora de edición,
 // guarda en el dispositivo y deja lista la subida a la nube.
-import { agregarAbono, buscarDuplicado, eliminarAbono, liquidar, ordenarEventos, recalcularTotales, textosHorario, ajustarSanciones } from "../dominio/contratos";
+import { agregarAbono, aplicarEtapa, buscarDuplicado, eliminarAbono, liquidar, ordenarEventos, recalcularTotales, textosHorario, ajustarSanciones } from "../dominio/contratos";
 import { num } from "../dominio/dinero";
 import { fechaLocalISO } from "../dominio/fechas";
 import { aplicarTotales, formatearFolio, ordenarNotas, siguienteFolio, sincronizarNotaDeRenta } from "../dominio/notas";
@@ -208,8 +208,7 @@ export function borrarPago(id: string, indice: number): void {
 export function cambiarEtapa(id: string, etapa: EstadoMaterial): void {
   const ev = contrato(id);
   if (!ev) return;
-  ev.estadoMaterial = etapa;
-  if (etapa === "entregado") ev.fechaEntregado = fechaLocalISO();
+  aplicarEtapa(ev, etapa);
   tocar(ev);
   guardar();
 }
@@ -226,6 +225,25 @@ export function marcarImpreso(id: string, impreso: boolean): void {
   const ev = contrato(id);
   if (!ev) return;
   ev.impreso = impreso;
+  tocar(ev);
+  guardar();
+}
+
+/** Corrige el día desde el que corren los recargos (el día en que quedó listo el material). */
+export function cambiarFechaListo(id: string, fecha: string): void {
+  const ev = contrato(id);
+  if (!ev || !fecha) return;
+  ev.fechaListo = fecha;
+  tocar(ev);
+  guardar();
+}
+
+/** Deja de usar el número de recargos fijado a mano: se vuelven a contar solos desde que el material quedó listo. */
+export function recargosAutomaticos(id: string): void {
+  const ev = contrato(id);
+  if (!ev) return;
+  delete ev.sancionesAplicadas;
+  delete ev.marcadoNoPagado3M;
   tocar(ev);
   guardar();
 }
