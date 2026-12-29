@@ -65,6 +65,16 @@ el logo se recortó después a su tamaño.
   trabajo, pagos si se permite, lo que incluye) y `estatus.html?c=<código>` lo muestra.
   Las reglas dejan leer un código pero no listar todos.
 
+## Cobros por separado (2.3)
+
+Los saldos se llevan en tres cuentas que nunca se suman entre sí: **Eventos** (contratos),
+**Personas** (deudas que se anotan a mano: rentas, ediciones, impresiones, préstamos) y
+**Notas**. Cobros tiene una pestaña para cada una, con su total; en Personas las deudas se
+juntan por persona. En Inicio, "Eventos te deben" y "Personas te deben" son tarjetas
+distintas, y "Cobrado en el mes" cuenta solo pagos de eventos y notas (lo que pagan las
+personas se ve en su tarjeta). Las funciones están en `lib/dominio/cobros.ts`
+(`cobrosPorGrupo`, `deudasPorPersona`) y `lib/dominio/finanzas.ts`.
+
 ## Un color por tipo de cosa
 
 Cada tipo de cosa tiene su color en toda la app (menú, encabezados, etiquetas y tarjetas):

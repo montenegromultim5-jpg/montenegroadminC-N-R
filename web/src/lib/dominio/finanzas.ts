@@ -11,7 +11,10 @@ export interface Balance {
   cobrado: number;
   porLiquidar: number;
   pctCobrado: number;
-  cobradoEnElMes: number;
+  /** Dinero que entró en el mes, por separado: pagos de contratos, anticipos de notas y pagos de deudas de persona */
+  cobradoEventos: number;
+  cobradoNotas: number;
+  cobradoPersonas: number;
 }
 
 /** ym = "AAAA-MM" para un mes, o "" para todo. Los contratos se cuentan por la fecha del evento. */
@@ -25,12 +28,12 @@ export function balance(estado: Estado, ym: string, hoy = new Date()): Balance {
     cobrado += d.totalAbonado;
     porLiquidar += d.deudaBase;
   }
-  // Dinero que realmente entró en ese mes (pagos con fecha del mes), de contratos, notas y otras deudas
-  let cobradoEnElMes = 0;
+  // Dinero que realmente entró en ese mes (pagos con fecha del mes). Las deudas de persona van aparte de los eventos.
+  let cobradoEventos = 0, cobradoNotas = 0, cobradoPersonas = 0;
   if (ym) {
-    for (const ev of estado.eventos) for (const a of ev.abonos || []) if (String(a.fecha || "").startsWith(ym)) cobradoEnElMes += num(a.monto);
-    for (const n of estado.notasGuardadas) if (String(n.fecha || "").startsWith(ym)) cobradoEnElMes += num(n.anticipo);
-    for (const p of estado.deudores) for (const d of p.deudas) for (const a of d.abonos) if (String(a.fecha || "").startsWith(ym)) cobradoEnElMes += num(a.monto);
+    for (const ev of estado.eventos) for (const a of ev.abonos || []) if (String(a.fecha || "").startsWith(ym)) cobradoEventos += num(a.monto);
+    for (const n of estado.notasGuardadas) if (String(n.fecha || "").startsWith(ym)) cobradoNotas += num(n.anticipo);
+    for (const p of estado.deudores) for (const d of p.deudas) for (const a of d.abonos) if (String(a.fecha || "").startsWith(ym)) cobradoPersonas += num(a.monto);
   }
   return {
     eventos: eventos.length,
@@ -40,7 +43,9 @@ export function balance(estado: Estado, ym: string, hoy = new Date()): Balance {
     cobrado: redondear(cobrado),
     porLiquidar: redondear(porLiquidar),
     pctCobrado: bruto > 0 ? Math.min(100, Math.round((cobrado / bruto) * 100)) : 0,
-    cobradoEnElMes: redondear(cobradoEnElMes),
+    cobradoEventos: redondear(cobradoEventos),
+    cobradoNotas: redondear(cobradoNotas),
+    cobradoPersonas: redondear(cobradoPersonas),
   };
 }
 

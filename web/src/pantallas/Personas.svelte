@@ -68,7 +68,7 @@
   }
 </script>
 
-<a class="volver btn btn-texto" href="#/cobros"><IcoAtras aria-hidden="true" />Cobros</a>
+<a class="volver btn btn-texto" href="#/cobros?f=deuda"><IcoAtras aria-hidden="true" />Cobros</a>
 <Titulo Ico={IcoPersonas} titulo="Personas y su historial">
   {#snippet sub()}Deudas que anotaste a mano (rentas, ediciones, impresiones…), con todos sus pagos. Los saldos de contratos y notas están en sus propias fichas.{/snippet}
   <button type="button" class="btn btn-primario" onclick={() => (editando = { persona: null, deuda: null })}><IcoAgregar aria-hidden="true" />Anotar deuda</button>

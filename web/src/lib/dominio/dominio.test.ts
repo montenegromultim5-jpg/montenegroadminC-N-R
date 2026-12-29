@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { agregarAbono, disponibilidad, estadoDeuda, faltantesDeEquipo, inversionEfectiva, liquidar, retraso, saldoBase, textosHorario } from "./contratos";
-import { cobrosPendientes, fraseDeuda, nuevaDeuda, restaDeudor } from "./cobros";
+import { balance } from "./finanzas";
+import { abonarDeuda, cobrosPendientes, cobrosPorGrupo, deudasPorPersona, fraseDeuda, nuevaDeuda, restaDeudor } from "./cobros";
 import { diasHasta, fechaLocalISO } from "./fechas";
 import { normalizarEstado } from "./normalizar";
 import { formatearFolio, itemsDesdeRenta, mayoreo4x6, siguienteFolio, totalesNota } from "./notas";
@@ -152,6 +153,23 @@ describe("cobros", () => {
     const c = cobrosPendientes(e, HOY);
     expect(c.map((x) => [x.origen, x.resta])).toEqual([["contrato", 6000], ["nota", 300], ["deuda", 200]]);
     expect(restaDeudor(e.deudores[0])).toBe(200);
+  });
+  it("las deudas de persona llevan su propia cuenta, aparte de los eventos", () => {
+    const e = estadoInicial();
+    e.eventos = [contrato({ abonos: [{ fecha: "2026-12-01", monto: 4000 }] })];
+    nuevaDeuda(e.deudores, { nombre: "Manuel", concepto: "Renta de equipo", fecha: "2026-11-27", monto: 1200, anticipo: 1000 });
+    nuevaDeuda(e.deudores, { nombre: "Manuel", concepto: "Impresiones", fecha: "2026-12-02", monto: 300 });
+    nuevaDeuda(e.deudores, { nombre: "Ana", concepto: "Edición", fecha: "2026-12-03", monto: 500 });
+    const g = cobrosPorGrupo(cobrosPendientes(e, HOY));
+    expect(g.contrato.total).toBe(6000);
+    expect(g.deuda.total).toBe(1000);
+    expect(g.deuda.cuantos).toBe(2);
+    expect(g.nota.total).toBe(0);
+    const personas = deudasPorPersona(g.deuda.cobros);
+    expect(personas.map((p) => [p.quien, p.resta, p.cobros.length])).toEqual([["Ana", 500, 1], ["Manuel", 500, 2]]);
+    abonarDeuda(e.deudores[0], e.deudores[0].deudas[1], 100, "2026-12-05");
+    const b = balance(e, "2026-12");
+    expect([b.cobradoEventos, b.cobradoNotas, b.cobradoPersonas]).toEqual([4000, 0, 100]);
   });
 });
 

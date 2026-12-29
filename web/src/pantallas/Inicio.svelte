@@ -2,7 +2,7 @@
   import { almacen } from "../lib/datos/almacen.svelte";
   import { colaboracion } from "../lib/datos/colaboracion.svelte";
   import { proximas, type Cita } from "../lib/dominio/agenda";
-  import { cobrosPendientes, totalPorCobrar } from "../lib/dominio/cobros";
+  import { cobrosPendientes, cobrosPorGrupo } from "../lib/dominio/cobros";
   import { ETAPAS, retraso } from "../lib/dominio/contratos";
   import { dinero } from "../lib/dominio/dinero";
   import { balance } from "../lib/dominio/finanzas";
@@ -17,7 +17,7 @@
   import SesionDialogo from "./SesionDialogo.svelte";
   import DeudaDialogo from "./DeudaDialogo.svelte";
   import {
-    IcoAlerta, IcoAnteriorContrato, IcoCobrado, IcoCobros, IcoContratos, IcoImprimir, IcoLugar, IcoNotas, IcoReloj,
+    IcoAlerta, IcoAnteriorContrato, IcoCobrado, IcoCobros, IcoContratos, IcoImprimir, IcoLugar, IcoNotas, IcoPersonas, IcoReloj,
     IcoRentas, IcoSesion, IcoSiguiente, IcoCalendario,
   } from "../lib/ui/iconos";
 
@@ -51,11 +51,12 @@
     if (sinImprimir.length) atencion.push({ texto: plural(sinImprimir.length, "contrato sin imprimir", "contratos sin imprimir"), href: "#/contratos?f=sin-imprimir", tono: "turquesa", Ico: IcoImprimir });
     const solicitudes = almacen.cuenta?.rol === "admin" ? colaboracion.pendientes() : [];
     if (solicitudes.length) atencion.push({ texto: `${plural(solicitudes.length, "solicitud", "solicitudes")} de autorización de tu equipo`, href: "#/?avisos=1", tono: "rosa", Ico: IcoCalendario });
+    const g = cobrosPorGrupo(cobros);
+    if (g.nota.total > 0) atencion.push({ texto: `${plural(g.nota.cuantos, "nota", "notas")} con saldo: falta cobrar ${dinero(g.nota.total)}`, href: "#/cobros?f=nota", tono: "naranja", Ico: IcoNotas });
     if (notasAtrasadas.length) atencion.push({ texto: `${plural(notasAtrasadas.length, "nota", "notas")} con más de ${e.config.diasAlertaNota} días sin entregar`, href: "#/notas?f=atrasadas", tono: "naranja", Ico: IcoNotas });
     return {
       dias: [...porDia.entries()],
-      porCobrar: totalPorCobrar(cobros),
-      personas: new Set(cobros.map((c) => c.quien.trim().toLowerCase())).size,
+      g,
       b, etapas, enProduccion: activos.length, atencion,
     };
   });
@@ -119,15 +120,20 @@
 </section>
 
 <section class="cifras" aria-label="Resumen de dinero">
-  <a class="cifra-tarjeta tarjeta {claseTono(TONO.cobro)} deben" href="#/cobros">
-    <span class="cifra-cabeza"><span class="insignia chica" aria-hidden="true"><IcoCobros /></span>Te deben</span>
-    <span class="cifra num debe">{dinero(datos.porCobrar)}</span>
-    <span class="cifra-nota">{datos.personas ? plural(datos.personas, "persona", "personas") : "Nadie tiene saldo"}</span>
+  <a class="cifra-tarjeta tarjeta {claseTono(TONO.contrato)} deben" href="#/cobros?f=contrato">
+    <span class="cifra-cabeza"><span class="insignia chica" aria-hidden="true"><IcoContratos /></span>Eventos te deben</span>
+    <span class="cifra num" class:debe={datos.g.contrato.total > 0}>{dinero(datos.g.contrato.total)}</span>
+    <span class="cifra-nota">{datos.g.contrato.cuantos ? plural(datos.g.contrato.cuantos, "contrato con saldo", "contratos con saldo") : "Todos tus eventos están pagados"}</span>
   </a>
-  <a class="cifra-tarjeta tarjeta {claseTono(TONO.pago)}" href="#/cobros?vista=personas">
+  <a class="cifra-tarjeta tarjeta {claseTono(TONO.deuda)} deben" href="#/cobros?f=deuda">
+    <span class="cifra-cabeza"><span class="insignia chica" aria-hidden="true"><IcoPersonas /></span>Personas te deben</span>
+    <span class="cifra num" class:debe={datos.g.deuda.total > 0}>{dinero(datos.g.deuda.total)}</span>
+    <span class="cifra-nota">{datos.g.deuda.cuantos ? plural(datos.g.deuda.cuantos, "persona", "personas") : "Nadie te debe"}{datos.b.cobradoPersonas > 0 ? `, te pagaron ${dinero(datos.b.cobradoPersonas)} este mes` : ""}</span>
+  </a>
+  <a class="cifra-tarjeta tarjeta {claseTono(TONO.pago)}" href="#/cobros?f=contrato">
     <span class="cifra-cabeza"><span class="insignia chica" aria-hidden="true"><IcoCobrado /></span>Cobrado en {nombreDelMes}</span>
-    <span class="cifra num pagado-ok">{dinero(datos.b.cobradoEnElMes)}</span>
-    <span class="cifra-nota">Pagos registrados este mes</span>
+    <span class="cifra num pagado-ok">{dinero(datos.b.cobradoEventos + datos.b.cobradoNotas)}</span>
+    <span class="cifra-nota">{datos.b.cobradoNotas > 0 ? `Eventos ${dinero(datos.b.cobradoEventos)} y notas ${dinero(datos.b.cobradoNotas)}` : "Pagos de tus eventos este mes"}</span>
   </a>
   <a class="cifra-tarjeta tarjeta {claseTono(TONO.contrato)}" href="#/contratos?mes={mes}">
     <span class="cifra-cabeza"><span class="insignia chica" aria-hidden="true"><IcoContratos /></span>Contratos de {nombreDelMes}</span>
@@ -242,12 +248,12 @@
   button.rapida { width: 100%; }
 
   /* Cifras de dinero */
-  .cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-lg); }
+  .cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-lg); }
   .cifra-tarjeta { display: grid; gap: var(--space-2xs); padding: var(--space-md); min-width: 0; }
   .cifra-cabeza { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); }
   .cifra { font-size: var(--text-2xl); font-weight: 800; line-height: 1.1; letter-spacing: var(--tracking-display); margin-top: var(--space-2xs); }
   .cifra-nota { font-size: var(--text-sm); color: var(--color-ink-2); }
-  .deben { background: linear-gradient(135deg, var(--color-card) 55%, var(--rosa-suave)); }
+  .deben { background: linear-gradient(135deg, var(--color-card) 55%, var(--tono-suave)); }
 
   /* Avisos */
   .atencion { display: grid; gap: var(--space-sm); margin-bottom: var(--space-lg); }
@@ -289,6 +295,9 @@
   @media (max-width: 75rem) {
     .rapidas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
+  @media (max-width: 70rem) and (min-width: 60.01rem) {
+    .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   @media (max-width: 60rem) {
     .columnas { grid-template-columns: minmax(0, 1fr); }
   }
@@ -297,10 +306,9 @@
     .rapidas { gap: var(--space-xs); }
     .rapida { padding: var(--space-sm); gap: var(--space-xs); font-size: 0.8125rem; }
     .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); }
-    .cifras .deben { grid-column: 1 / -1; }
     .cifra-tarjeta { padding: var(--space-sm); }
     .cifra { font-size: var(--text-lg); }
-    .deben .cifra { font-size: var(--text-2xl); }
+    .deben .cifra { font-size: var(--text-xl); }
     .cifra-cabeza { font-size: var(--text-xs); }
     .cifra-nota { font-size: var(--text-xs); }
     .cita-boton { grid-template-columns: 3.5rem minmax(0, 1fr); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md); }

@@ -162,3 +162,48 @@ export function cobrosPendientes(estado: Estado, hoy = new Date()): Cobro[] {
 export function totalPorCobrar(cobros: Cobro[]): number {
   return redondear(cobros.reduce((s, c) => s + c.resta, 0));
 }
+
+/** Los saldos se ven y se suman por separado: eventos (contratos), personas (deudas anotadas a mano) y notas. Nunca juntos. */
+export const GRUPOS_COBRO: { id: OrigenCobro; nombre: string; singular: string; plural: string }[] = [
+  { id: "contrato", nombre: "Eventos", singular: "contrato", plural: "contratos" },
+  { id: "deuda", nombre: "Personas", singular: "persona", plural: "personas" },
+  { id: "nota", nombre: "Notas", singular: "nota", plural: "notas" },
+];
+
+export interface GrupoCobro {
+  total: number;
+  /** Contratos, personas o notas con saldo (en personas se cuenta a cada quien una vez) */
+  cuantos: number;
+  cobros: Cobro[];
+}
+
+export function cobrosPorGrupo(cobros: Cobro[]): Record<OrigenCobro, GrupoCobro> {
+  const grupo = (origen: OrigenCobro): GrupoCobro => {
+    const lista = cobros.filter((c) => c.origen === origen);
+    const cuantos = origen === "deuda" ? new Set(lista.map((c) => c.ref.deudorId)).size : lista.length;
+    return { total: totalPorCobrar(lista), cuantos, cobros: lista };
+  };
+  return { contrato: grupo("contrato"), deuda: grupo("deuda"), nota: grupo("nota") };
+}
+
+export interface PersonaConSaldo {
+  deudorId: string;
+  quien: string;
+  telefono: string;
+  resta: number;
+  cobros: Cobro[];
+}
+
+/** Las deudas de persona, juntas por persona (cada una con sus conceptos), la que más debe primero. */
+export function deudasPorPersona(cobros: Cobro[]): PersonaConSaldo[] {
+  const mapa = new Map<string, PersonaConSaldo>();
+  for (const c of cobros) {
+    if (c.origen !== "deuda" || !c.ref.deudorId) continue;
+    let p = mapa.get(c.ref.deudorId);
+    if (!p) mapa.set(c.ref.deudorId, (p = { deudorId: c.ref.deudorId, quien: c.quien, telefono: c.telefono, resta: 0, cobros: [] }));
+    p.cobros.push(c);
+    p.resta = redondear(p.resta + c.resta);
+  }
+  for (const p of mapa.values()) p.cobros.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  return [...mapa.values()].sort((a, b) => b.resta - a.resta);
+}
