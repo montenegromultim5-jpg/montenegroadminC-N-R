@@ -1,13 +1,33 @@
 <script lang="ts">
   import { version } from "../../../package.json";
   import { ES_APP } from "../../lib/app/puente";
+  import { actualizacion as a } from "../../lib/app/actualizacion.svelte";
+
+  const buscando = $derived(a.estado === "buscando");
 </script>
 
 <dl class="datos">
-  <div><dt>Versión</dt><dd class="num">{version}</dd></div>
+  <div><dt>Versión</dt><dd class="num">{version}{#if a.app} <span class="tenue">(compilación {a.app.versionCode})</span>{/if}</dd></div>
   <div><dt>Funcionando como</dt><dd>{ES_APP ? "App de Android" : "Página web"}</dd></div>
   <div><dt>Tus datos</dt><dd>En este dispositivo y, si la conectas, en tu nube de Firebase.</dd></div>
 </dl>
+
+<section class="seccion" aria-labelledby="t-act">
+  <h3 id="t-act">Actualizaciones</h3>
+  <p class="tenue pequeno">
+    {ES_APP
+      ? "La app revisa sola si hay versión nueva y te avisa arriba de la pantalla. Se instala encima, sin desinstalar y sin perder tus datos."
+      : "La página revisa sola si hay versión nueva y te avisa arriba de la pantalla."}
+  </p>
+  <div class="fila">
+    <button type="button" class="btn btn-secundario btn-chico" disabled={buscando || a.estado === "descargando"} aria-busy={buscando} onclick={() => a.buscar(true)}>{buscando ? "Buscando…" : "Buscar actualización"}</button>
+    <span class="pequeno" role="status">
+      {#if a.estado === "al-dia"}Tienes la versión más nueva.
+      {:else if a.info && a.estado !== "buscando"}Hay una versión nueva: {a.info.version}. El aviso está arriba.
+      {:else if a.estado === "error" && a.error}<span class="error">{a.error}</span>{/if}
+    </span>
+  </div>
+</section>
 
 <section class="seccion" aria-labelledby="t-nuevo">
   <h3 id="t-nuevo">Qué cambió en la versión 2</h3>
@@ -35,6 +55,8 @@
 
 <style>
   h3 { font-size: var(--text-md); }
+  .fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin-top: var(--space-xs); }
+  .error { color: var(--color-error); }
   .datos { display: grid; gap: var(--space-sm); margin: 0; }
   .datos div { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: var(--space-md); }
   .datos dt { color: var(--color-ink-2); }

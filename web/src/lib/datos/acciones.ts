@@ -1,6 +1,6 @@
 // Todo lo que modifica datos pasa por aquí: aplica las reglas, marca la hora de edición,
 // guarda en el dispositivo y deja lista la subida a la nube.
-import { agregarAbono, aplicarEtapa, buscarDuplicado, eliminarAbono, liquidar, ordenarEventos, recalcularTotales, textosHorario, ajustarSanciones } from "../dominio/contratos";
+import { agregarAbono, anticipoDe, aplicarEtapa, buscarDuplicado, eliminarAbono, fijarAnticipo, liquidar, ordenarEventos, pagosDe, recalcularTotales, textosHorario, ajustarSanciones } from "../dominio/contratos";
 import { num } from "../dominio/dinero";
 import { fechaLocalISO } from "../dominio/fechas";
 import { aplicarTotales, formatearFolio, ordenarNotas, siguienteFolio, sincronizarNotaDeRenta } from "../dominio/notas";
@@ -52,9 +52,21 @@ export function guardarContrato(borrador: Evento, opciones: { impreso?: boolean 
 
   const lista = est().eventos;
   let i = ev.id ? lista.findIndex((e) => e.id === ev.id) : -1;
+  let porDuplicado = false;
   if (i < 0) {
     const dup = buscarDuplicado(lista, ev.cliente, ev.fecha);
-    if (dup) i = lista.indexOf(dup);
+    if (dup) {
+      i = lista.indexOf(dup);
+      porDuplicado = true;
+    }
+  }
+  // Un contrato «nuevo» del mismo cliente y fecha actualiza al que ya existe (como antes), pero sin borrarle
+  // los pagos que ya tenía; su anticipo solo se agrega si el otro no tenía.
+  if (porDuplicado && pagosDe(lista[i]).length) {
+    const nuevo = anticipoDe(ev).monto;
+    ev.abonos = pagosDe(lista[i]).map((a) => ({ ...a }));
+    if (nuevo > 0 && !anticipoDe(lista[i]).tiene) fijarAnticipo(ev, nuevo);
+    recalcularTotales(ev);
   }
   if (i >= 0) {
     ev.id = lista[i].id;

@@ -8,6 +8,9 @@ import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -16,26 +19,37 @@ import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.webkit.WebView;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResult;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.content.pm.PackageInfoCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Funciones del teléfono que la página necesita y que un WebView no trae por sí solo.
@@ -237,5 +251,226 @@ public class MontenegroPlugin extends Plugin {
                 call.reject(e.getMessage());
             }
         });
+    }
+
+    // ---------- Actualizar la app desde la misma app (sin desinstalar) ----------
+    // La página revisa actualizacion.json en GitHub Pages; si hay versión nueva, aquí se descarga la APK,
+    // se comprueba (huella SHA-256, que sea esta app, que sea más nueva y que tenga la MISMA firma) y se abre
+    // la pantalla de Android «¿Actualizar esta app?». Android tampoco acepta una APK con otra firma.
+    private static final String PREFIJO_ACTUALIZACION = "https://montenegromultim5-jpg.github.io/montenegroadminC-N-R/descargas/";
+    private static final long MAXIMO_APK = 150L * 1024 * 1024;
+    private volatile String estadoDescarga = "nada"; // nada | descargando | listo | error
+    private volatile long bajados = 0;
+    private volatile long totalDescarga = 0;
+    private volatile String errorDescarga = "";
+    private volatile long codigoDescargado = 0;
+    private volatile String versionDescargada = "";
+
+    @PluginMethod
+    public void infoApp(PluginCall call) {
+        try {
+            PackageInfo pi = paqueteInstalado(0);
+            JSObject r = new JSObject();
+            r.put("versionCode", PackageInfoCompat.getLongVersionCode(pi));
+            r.put("versionName", pi.versionName);
+            r.put("puedeInstalar", puedeInstalar());
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("No se pudo leer la versión de la app.");
+        }
+    }
+
+    @PluginMethod
+    public void estadoActualizacion(PluginCall call) {
+        if ("nada".equals(estadoDescarga)) revisarDescargaPrevia();
+        call.resolve(estadoJS());
+    }
+
+    @PluginMethod
+    public void descargarActualizacion(PluginCall call) {
+        final String url = call.getString("url", "");
+        final String sha = call.getString("sha256", "").toLowerCase(Locale.ROOT);
+        final String version = call.getString("version", "");
+        if (!url.startsWith(PREFIJO_ACTUALIZACION) || !url.endsWith(".apk") || url.contains("..") || url.contains("?") || url.contains("#")
+            || !sha.matches("[0-9a-f]{64}")) {
+            call.reject("La dirección de la actualización no es válida.");
+            return;
+        }
+        synchronized (this) {
+            if ("descargando".equals(estadoDescarga)) {
+                call.resolve(estadoJS());
+                return;
+            }
+            estadoDescarga = "descargando";
+            bajados = 0;
+            totalDescarga = 0;
+            errorDescarga = "";
+        }
+        new Thread(() -> descargar(url, sha, version), "montenegro-actualizacion").start();
+        call.resolve(estadoJS());
+    }
+
+    @PluginMethod
+    public void instalarActualizacion(PluginCall call) {
+        if (!"listo".equals(estadoDescarga)) revisarDescargaPrevia();
+        if (!"listo".equals(estadoDescarga)) {
+            call.reject("Primero hay que descargar la actualización.", "SIN_DESCARGA");
+            return;
+        }
+        if (!puedeInstalar()) {
+            // Android pide, una sola vez, permitir que Montenegro instale su propia actualización
+            Intent permiso = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
+            startActivityForResult(call, permiso, "despuesDePermisoInstalar");
+            return;
+        }
+        abrirInstalador(call);
+    }
+
+    @ActivityCallback
+    private void despuesDePermisoInstalar(PluginCall call, ActivityResult resultado) {
+        if (call == null) return;
+        if (!puedeInstalar()) {
+            call.reject("Sin el permiso «Permitir de esta fuente» Android no deja actualizar.", "SIN_PERMISO");
+            return;
+        }
+        abrirInstalador(call);
+    }
+
+    private void abrirInstalador(PluginCall call) {
+        try {
+            File apk = archivoActualizacion();
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
+            Intent instalar = new Intent(Intent.ACTION_VIEW);
+            instalar.setDataAndType(uri, "application/vnd.android.package-archive");
+            instalar.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getActivity().startActivity(instalar);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("No se pudo abrir el instalador de Android: " + e.getMessage());
+        }
+    }
+
+    private boolean puedeInstalar() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getContext().getPackageManager().canRequestPackageInstalls();
+    }
+
+    private PackageInfo paqueteInstalado(int banderas) throws PackageManager.NameNotFoundException {
+        return getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), banderas);
+    }
+
+    private File archivoActualizacion() {
+        File dir = new File(getContext().getCacheDir(), "actualizacion");
+        if (!dir.exists()) dir.mkdirs();
+        return new File(dir, "Montenegro-actualizacion.apk");
+    }
+
+    private JSObject estadoJS() {
+        JSObject r = new JSObject();
+        r.put("estado", estadoDescarga);
+        r.put("bajados", bajados);
+        r.put("total", totalDescarga);
+        r.put("error", errorDescarga);
+        r.put("versionCode", codigoDescargado);
+        r.put("version", versionDescargada);
+        r.put("puedeInstalar", puedeInstalar());
+        return r;
+    }
+
+    private void descargar(String url, String shaEsperado, String version) {
+        File destino = archivoActualizacion();
+        File parcial = new File(destino.getParentFile(), "descarga.parcial");
+        destino.delete();
+        parcial.delete();
+        HttpURLConnection con = null;
+        try {
+            con = (HttpURLConnection) new URL(url).openConnection();
+            con.setConnectTimeout(20000);
+            con.setReadTimeout(30000);
+            con.setUseCaches(false);
+            con.setInstanceFollowRedirects(false);
+            int codigo = con.getResponseCode();
+            if (codigo != 200) throw new Exception("el servidor respondió " + codigo);
+            long total = con.getContentLengthLong();
+            if (total > MAXIMO_APK) throw new Exception("el archivo es demasiado grande");
+            totalDescarga = Math.max(0, total);
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            try (InputStream in = con.getInputStream(); FileOutputStream out = new FileOutputStream(parcial)) {
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                long suma = 0;
+                while ((n = in.read(buf)) > 0) {
+                    suma += n;
+                    if (suma > MAXIMO_APK) throw new Exception("el archivo es demasiado grande");
+                    md.update(buf, 0, n);
+                    out.write(buf, 0, n);
+                    bajados = suma;
+                }
+            }
+            if (!shaEsperado.equals(hex(md.digest()))) throw new Exception("la descarga llegó incompleta o cambiada");
+            long nuevo = revisarApk(parcial);
+            if (!parcial.renameTo(destino)) throw new Exception("no se pudo guardar la descarga");
+            codigoDescargado = nuevo;
+            versionDescargada = version;
+            estadoDescarga = "listo";
+        } catch (Exception e) {
+            parcial.delete();
+            destino.delete();
+            errorDescarga = e.getMessage() == null ? "error desconocido" : e.getMessage();
+            estadoDescarga = "error";
+        } finally {
+            if (con != null) con.disconnect();
+        }
+    }
+
+    /** Revisa que la APK sea de esta app, más nueva y con la misma firma. Devuelve su versionCode. */
+    @SuppressWarnings("deprecation")
+    private long revisarApk(File apk) throws Exception {
+        PackageManager pm = getContext().getPackageManager();
+        int banderas = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo nuevo = pm.getPackageArchiveInfo(apk.getAbsolutePath(), banderas);
+        if (nuevo == null) throw new Exception("el archivo no es una app válida");
+        if (!getContext().getPackageName().equals(nuevo.packageName)) throw new Exception("el archivo es de otra app");
+        PackageInfo actual = paqueteInstalado(banderas);
+        long codigoNuevo = PackageInfoCompat.getLongVersionCode(nuevo);
+        if (codigoNuevo <= PackageInfoCompat.getLongVersionCode(actual)) throw new Exception("ya tienes esta versión o una más nueva");
+        Set<String> firmasNuevas = huellas(nuevo);
+        // Si Android no deja leer la firma del archivo, la revisa él mismo al instalar (y rechaza una distinta)
+        if (!firmasNuevas.isEmpty() && !firmasNuevas.equals(huellas(actual))) throw new Exception("la actualización no tiene la firma de Montenegro");
+        return codigoNuevo;
+    }
+
+    @SuppressWarnings("deprecation")
+    private Set<String> huellas(PackageInfo pi) throws Exception {
+        Signature[] firmas = null;
+        if (Build.VERSION.SDK_INT >= 28) {
+            if (pi.signingInfo != null) firmas = pi.signingInfo.hasMultipleSigners() ? pi.signingInfo.getApkContentsSigners() : pi.signingInfo.getSigningCertificateHistory();
+        } else {
+            firmas = pi.signatures;
+        }
+        Set<String> r = new HashSet<>();
+        if (firmas == null) return r;
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        for (Signature f : firmas) r.add(hex(md.digest(f.toByteArray())));
+        return r;
+    }
+
+    /** Si la app se cerró o reinició (p. ej., al dar el permiso), la descarga ya revisada sigue lista. */
+    private void revisarDescargaPrevia() {
+        File apk = archivoActualizacion();
+        if (!apk.exists()) return;
+        try {
+            codigoDescargado = revisarApk(apk);
+            PackageInfo nuevo = getContext().getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            versionDescargada = nuevo != null && nuevo.versionName != null ? nuevo.versionName : "";
+            estadoDescarga = "listo";
+        } catch (Exception e) {
+            apk.delete(); // ya se instaló (o no sirve): se borra
+        }
+    }
+
+    private static String hex(byte[] b) {
+        StringBuilder sb = new StringBuilder(b.length * 2);
+        for (byte x : b) sb.append(String.format(Locale.ROOT, "%02x", x));
+        return sb.toString();
     }
 }

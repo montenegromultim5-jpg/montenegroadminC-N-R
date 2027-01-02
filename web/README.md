@@ -128,3 +128,29 @@ Revisión de riesgos y lo que se cerró:
 Para publicar: además de `index.html` y `estatus/index.html`, sube `dist/vendor/html2pdf.bundle.min.js` como `vendor/html2pdf.bundle.min.js` en la raíz de `main`.
 
 Pruebas: `seguridad.test.ts` (contraseñas, CSP, reglas) y, de punta a punta, ataques a la página compilada (script inyectado, `onerror`, envío de datos a otro servidor, marco, base falsa en el estatus, contraseñas débiles, copia del PDF alterada).
+
+## Contratos sin sorpresas (2.7)
+
+- **El anticipo empieza en $0.** Ya no se rellena con la mitad del total (así se colaba un anticipo que nunca se dio). Hay un botón «Dejó la mitad: $X» para ponerlo con un toque.
+- **Al editar** se ve y se cambia el anticipo (`anticipoDe` / `fijarAnticipo` en `contratos.ts`): es el primer pago si su nota dice «anticipo». Con 0 se quita. Los demás pagos no se tocan, y no deja que el anticipo más esos pagos pase del total.
+- **No se guarda sin querer:** el formulario ya no tiene botón «submit», así que Enter o «Ir» del teclado no guardan.
+- **No se sale sin querer:** el editor se «protege» (`Protector` en `ruta.svelte.ts`). Irse con la flecha, el menú, Cancelar, el botón atrás del teléfono o cerrando la pestaña pregunta «¿Salir sin guardar?» (Seguir editando / Guardar / Salir sin guardar, en `SalirSinGuardar.svelte`). La ventana «Contrato anterior» pregunta lo mismo (`puedeCerrar` en `Dialogo.svelte`).
+- **Borrador en el dispositivo** (`borrador.ts`): si la app se cierra a medio contrato, al volver a abrirlo ofrece «Seguir con ese». No sube a la nube ni cuenta como contrato.
+- Un «nuevo» contrato del mismo cliente y fecha que uno existente se junta con él (como antes) sin borrarle los pagos.
+
+## La app se actualiza sola (2.7)
+
+La página y la APK revisan `actualizacion.json` en la raíz de GitHub Pages al abrir, cada 6 horas y al volver a la app (`lib/app/actualizacion.svelte.ts`). Si hay versión nueva sale un aviso arriba:
+
+- **APK:** «Actualizar» descarga `descargas/Montenegro-vX.apk` dentro de la app (`MontenegroPlugin.java`: `descargarActualizacion`, `estadoActualizacion`, `instalarActualizacion`), revisa su huella SHA-256, que sea esta app, que sea más nueva y que tenga la misma firma, y abre la pantalla de Android «¿Actualizar esta app?». La primera vez Android pide activar «Permitir de esta fuente» para Montenegro. Los datos se quedan. Android no acepta una APK con otra firma, así que aunque alguien cambiara el archivo publicado no podría instalar otra app encima.
+- **Página:** «Cargar la versión nueva» recarga.
+- «Después» lo esconde un día. En Ajustes › Acerca está «Buscar actualización».
+
+Para publicar una versión:
+
+1. Sube la versión en `web/package.json` y escribe lo nuevo en `app/novedades.json`.
+2. `FIRMA_PROPS=/ruta/firma.properties ./construir-apk.sh` (en `app/`).
+3. `node app/scripts/publicar-actualizacion.mjs`: copia la APK a `descargas/` (borra la anterior) y escribe `actualizacion.json`.
+4. Copia `index.html`, `estatus/index.html` y `vendor/`, y publica todo en `main`. En cuanto GitHub Pages lo sirve, las apps instaladas ven el aviso.
+
+La 2.7.0 se instala a mano una sola vez (encima de la 2.6, sin desinstalar); de ahí en adelante llegan por el aviso.

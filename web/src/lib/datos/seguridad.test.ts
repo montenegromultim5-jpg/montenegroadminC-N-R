@@ -48,3 +48,33 @@ describe("reglas", () => {
     expect(r).not.toBe("auth != null");
   });
 });
+
+describe("actualizaciones (2.7)", async () => {
+  const { compararVersiones, esMasNueva, leerInfo } = await import("../app/version");
+  const buena = { version: "2.7.0", versionCode: 977000, fecha: "2027-01-02", apk: "descargas/Montenegro-v2.7.0.apk", sha256: "a".repeat(64), tamano: 5_000_000, novedades: ["Uno"] };
+  it("compara versiones por número, no como texto", () => {
+    expect(compararVersiones("2.10.0", "2.9.9")).toBe(1);
+    expect(compararVersiones("2.7.0", "2.7.0")).toBe(0);
+    expect(compararVersiones("2.6.0", "2.7.0")).toBe(-1);
+  });
+  it("en la app compara la compilación; en la página, la versión", () => {
+    const info = leerInfo(buena)!;
+    expect(esMasNueva(info, { version: "2.7.0", versionCode: 976191 })).toBe(true);
+    expect(esMasNueva(info, { version: "2.7.0", versionCode: 977000 })).toBe(false);
+    expect(esMasNueva(info, { version: "2.6.0" })).toBe(true);
+    expect(esMasNueva(info, { version: "2.7.0" })).toBe(false);
+  });
+  it("rechaza un archivo de versión con datos raros (otra dirección, huella mala)", () => {
+    expect(leerInfo(buena)).not.toBeNull();
+    expect(leerInfo({ ...buena, apk: "https://otro-sitio.com/x.apk" })).toBeNull();
+    expect(leerInfo({ ...buena, apk: "descargas/../../x.apk" })).toBeNull();
+    expect(leerInfo({ ...buena, apk: "descargas/x.exe" })).toBeNull();
+    expect(leerInfo({ ...buena, sha256: "123" })).toBeNull();
+    expect(leerInfo({ ...buena, version: "dos" })).toBeNull();
+    expect(leerInfo({ ...buena, versionCode: -1 })).toBeNull();
+    expect(leerInfo(null)).toBeNull();
+  });
+  it("la página puede leer el archivo de versión publicado (CSP)", () => {
+    expect(CSP_PANEL["connect-src"]).toContain("https://montenegromultim5-jpg.github.io");
+  });
+});

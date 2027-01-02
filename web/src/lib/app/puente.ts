@@ -117,8 +117,9 @@ export function alPresionarAtras(m: Manejador): () => void {
   for (let i = pilaAtras.length - 1; i >= 0; i--) if (pilaAtras[i]()) return true;
   const abierto = document.querySelector("dialog[open]") as HTMLDialogElement | null;
   if (abierto) {
-    abierto.dispatchEvent(new Event("cancel", { cancelable: true }));
-    abierto.close();
+    // La ventana puede negarse a cerrar (por ejemplo, para preguntar si se pierde lo escrito)
+    const sigue = abierto.dispatchEvent(new Event("cancel", { cancelable: true }));
+    if (sigue) abierto.close();
     return true;
   }
   if (location.hash && location.hash !== "#/" && location.hash !== "#") {

@@ -1,0 +1,14 @@
+{
+  "version": "2.7.0",
+  "versionCode": 980978,
+  "fecha": "2027-01-02",
+  "apk": "descargas/Montenegro-v2.7.0.apk",
+  "sha256": "6d345852cee3a7c2989a881b7312be7c237bad17a9f9cb8daebca11239559fc4",
+  "tamano": 3994017,
+  "novedades": [
+    "El anticipo de un contrato nuevo empieza en $0: solo lo anotas si te lo dieron.",
+    "Ya no se guarda un contrato sin querer: si sales sin guardar te pregunta, y si la app se cierra lo recuperas.",
+    "Al editar un contrato puedes cambiar o quitar el anticipo.",
+    "La app se actualiza desde aquí mismo, sin desinstalar."
+  ]
+}

@@ -14,6 +14,9 @@
   import { revisarAvisosDelSistema } from "./lib/app/recordatorios";
   import { TONO_SECCION, claseTono } from "./lib/ui/tonos";
   import PanelAvisos from "./pantallas/PanelAvisos.svelte";
+  import SalirSinGuardar from "./lib/ui/SalirSinGuardar.svelte";
+  import AvisoActualizacion from "./pantallas/AvisoActualizacion.svelte";
+  import { actualizacion } from "./lib/app/actualizacion.svelte";
   import Inicio from "./pantallas/Inicio.svelte";
   import Contratos from "./pantallas/contratos/Contratos.svelte";
   import Cobros from "./pantallas/Cobros.svelte";
@@ -93,6 +96,7 @@
   onMount(() => {
     colorBarras("#ffffff");
     revisarAvisosDelSistema();
+    actualizacion.iniciar();
     const t = setInterval(revisarAvisosDelSistema, 60 * 60 * 1000);
     const guardarAlSalir = () => document.visibilityState === "hidden" && almacen.guardarYa();
     document.addEventListener("visibilitychange", guardarAlSalir);
@@ -171,6 +175,7 @@
     {#if almacen.errorGuardado}
       <p class="alerta-guardado" role="alert">{almacen.errorGuardado}</p>
     {/if}
+    <AvisoActualizacion />
     {#if almacen.pideCuenta}
       <div class="alerta-cuenta" role="alert">
         <span>Tu panel ahora pide cuenta y contraseña. Entra para seguir sincronizando.</span>
@@ -224,6 +229,7 @@
   </div>
 {/if}
 
+<SalirSinGuardar />
 <PanelAvisos abierto={panelAvisos} alCerrar={() => (panelAvisos = false)} alIr={(r) => { panelAvisos = false; ir(r); }} />
 
 <div class="flotantes" aria-live="polite">

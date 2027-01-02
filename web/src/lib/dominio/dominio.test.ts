@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agregarAbono, aplicarEtapa, disponibilidad, estadoDeuda, faltantesDeEquipo, inversionEfectiva, liquidar, retraso, saldoBase, textosHorario } from "./contratos";
+import { NOTA_ANTICIPO, agregarAbono, anticipoDe, aplicarEtapa, fijarAnticipo, disponibilidad, estadoDeuda, faltantesDeEquipo, inversionEfectiva, liquidar, retraso, saldoBase, textosHorario } from "./contratos";
 import { balance } from "./finanzas";
 import { abonarDeuda, cobrosPendientes, cobrosPorGrupo, deudasPorPersona, fraseDeuda, nuevaDeuda, restaDeudor } from "./cobros";
 import { diasHasta, fechaLocalISO } from "./fechas";
@@ -223,5 +223,46 @@ describe("costos de maquila", () => {
     const e = estadoInicial();
     const it = insumosDesdeTexto("1. [FOTO] 100 fotografías impresas tamaño 4x6 pulgadas\n2. [FOTO] 1 fotografía ampliada y enmarcada 16x20\n3. [VIDEO] memoria USB en estuche", e.catalogoMaquila);
     expect(it.map((i) => [i.cant, i.costo])).toEqual([[100, 2.5], [1, 420], [1, 95], [1, 140]]);
+  });
+});
+
+describe("anticipo del contrato (2.7)", () => {
+  const base = (extra: Partial<Evento> = {}): Evento => ({ id: "e1", cliente: "Ana", fecha: "2027-03-01", fechaCotizacion: "2027-01-02", total: 6000, abonos: [], ...extra }) as Evento;
+  it("sin anticipo: no crea ningún pago y queda todo por cobrar", () => {
+    const ev = base();
+    fijarAnticipo(ev, "");
+    expect(ev.abonos).toEqual([]);
+    expect(ev.anticipo).toBe(0);
+    expect(saldoBase(ev)).toBe(6000);
+  });
+  it("con anticipo: lo pone como primer pago con la nota de siempre", () => {
+    const ev = base();
+    fijarAnticipo(ev, 1500);
+    expect(ev.abonos).toHaveLength(1);
+    expect(ev.abonos![0]).toMatchObject({ monto: 1500, nota: NOTA_ANTICIPO, fecha: "2027-01-02" });
+    expect(ev.saldo).toBe(4500);
+  });
+  it("al editar se cambia o se quita sin tocar los demás pagos", () => {
+    const ev = base({ abonos: [{ id: "a1", fecha: "2027-01-02", monto: 3000, nota: NOTA_ANTICIPO }, { id: "a2", fecha: "2027-02-01", monto: 1000, nota: "Abono #2" }] });
+    expect(anticipoDe(ev)).toEqual({ tiene: true, monto: 3000, otros: 1000 });
+    fijarAnticipo(ev, 500);
+    expect(ev.abonos!.map((a) => [a.id, a.monto])).toEqual([["a1", 500], ["a2", 1000]]);
+    fijarAnticipo(ev, 0);
+    expect(ev.abonos!.map((a) => a.id)).toEqual(["a2"]);
+    expect(ev.saldo).toBe(5000);
+  });
+  it("si el primer pago no es anticipo, agregar uno lo pone antes y no cambia ese pago", () => {
+    const ev = base({ abonos: [{ id: "a2", fecha: "2027-02-01", monto: 1000, nota: "Abono #1" }] });
+    expect(anticipoDe(ev)).toEqual({ tiene: false, monto: 0, otros: 1000 });
+    fijarAnticipo(ev, 2000);
+    expect(ev.abonos!.map((a) => [a.nota, a.monto])).toEqual([[NOTA_ANTICIPO, 2000], ["Abono #1", 1000]]);
+  });
+  it("contratos viejos con solo el campo «anticipo» se leen y se pueden corregir", () => {
+    const ev = base({ abonos: undefined, anticipo: 3250 });
+    expect(anticipoDe(ev)).toMatchObject({ tiene: true, monto: 3250 });
+    fijarAnticipo(ev, 0);
+    expect(ev.abonos).toEqual([]);
+    expect(ev.anticipo).toBe(0);
+    expect(saldoBase(ev)).toBe(6000);
   });
 });

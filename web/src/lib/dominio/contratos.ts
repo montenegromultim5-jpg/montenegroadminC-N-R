@@ -50,6 +50,39 @@ function materializarAbonos(ev: Evento): Abono[] {
   return ev.abonos;
 }
 
+/** Nota con la que el formulario registra el anticipo (la misma que usaba la versión anterior). */
+export const NOTA_ANTICIPO = "1er Anticipo (Al firmar contrato)";
+
+/**
+ * El anticipo es el primer pago cuando se llama así («1er Anticipo…», «Anticipo / Pagos previos»).
+ * Si el primer pago es un abono o la liquidación, el contrato no tiene anticipo.
+ */
+export function anticipoDe(ev: Evento): { tiene: boolean; monto: number; otros: number } {
+  const pagos = pagosDe(ev);
+  const tiene = pagos.length > 0 && /anticipo/i.test(pagos[0].nota || "");
+  return {
+    tiene,
+    monto: tiene ? num(pagos[0].monto) : 0,
+    otros: redondear(pagos.slice(tiene ? 1 : 0).reduce((s, a) => s + num(a.monto), 0)),
+  };
+}
+
+/** Pone, cambia o quita (con 0) el anticipo sin tocar los demás pagos. */
+export function fijarAnticipo(ev: Evento, monto: unknown, fecha = ev.fechaCotizacion || fechaLocalISO()): void {
+  const { tiene } = anticipoDe(ev);
+  const pagos = pagosDe(ev).map((a) => ({ ...a }));
+  const m = redondear(Math.max(0, num(monto)));
+  if (tiene) {
+    if (m > 0) pagos[0] = { ...pagos[0], id: pagos[0].id || nuevoId("ab_init"), monto: m };
+    else pagos.shift();
+  } else if (m > 0) {
+    pagos.unshift({ id: nuevoId("ab"), fecha, monto: m, nota: NOTA_ANTICIPO });
+  }
+  ev.abonos = pagos;
+  if (!pagos.length) ev.anticipo = 0;
+  recalcularTotales(ev);
+}
+
 export function agregarAbono(ev: Evento, pago: { monto: number; fecha?: string; nota?: string }): Abono {
   const abonos = materializarAbonos(ev);
   const nuevo: Abono = {

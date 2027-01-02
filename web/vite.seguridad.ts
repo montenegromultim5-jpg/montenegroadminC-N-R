@@ -21,7 +21,7 @@ export const CSP_PANEL: Record<string, string> = {
   "img-src": "'self' data: blob:",
   "font-src": "'self' data:",
   "connect-src":
-    "'self' data: blob: https://*.firebaseio.com https://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://docs.google.com https://*.googleusercontent.com",
+    "'self' data: blob: https://*.firebaseio.com https://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://docs.google.com https://*.googleusercontent.com https://montenegromultim5-jpg.github.io",
   "object-src": "'none'",
   "base-uri": "'none'",
   "form-action": "'none'",

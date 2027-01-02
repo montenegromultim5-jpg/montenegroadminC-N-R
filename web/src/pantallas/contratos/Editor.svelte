@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { almacen } from "../../lib/datos/almacen.svelte";
   import { contrato, guardarContrato, nuevoContratoVacio } from "../../lib/datos/acciones";
-  import { disponibilidad, faltantesDeEquipo, horasEnBloques, inversionDePaquete, saldoBase } from "../../lib/dominio/contratos";
-  import { dinero, num } from "../../lib/dominio/dinero";
+  import { anticipoDe, disponibilidad, faltantesDeEquipo, fijarAnticipo, horasEnBloques, inversionDePaquete } from "../../lib/dominio/contratos";
+  import { dinero, num, redondear } from "../../lib/dominio/dinero";
   import { duracionHoras, fechaLocalISO } from "../../lib/dominio/fechas";
   import { extraerPuntosDeTexto, extraerPuntosSoloConEtiqueta, textoDesdePuntos, type Punto } from "../../lib/dominio/puntos";
   import type { Evento } from "../../lib/dominio/tipos";
-  import { nuevoId } from "../../lib/dominio/texto";
-  import { ir, regresar } from "../../lib/ruta.svelte";
+  import { ir, nav, regresar, soltarProteccion, type Protector } from "../../lib/ruta.svelte";
+  import { borrarBorrador, guardarBorrador, leerBorrador } from "../../lib/datos/borrador";
   import Dialogo from "../../lib/ui/Dialogo.svelte";
   import ContratoDoc from "../../impresion/ContratoDoc.svelte";
   import { imprimir } from "../../impresion/imprimir.svelte";
@@ -23,9 +23,14 @@
   // La pantalla se vuelve a crear al cambiar de contrato ({#key} en Contratos.svelte): basta el valor inicial
   const inicial = untrack(() => ({ id, fecha }));
   const original = inicial.id ? contrato(inicial.id) : undefined;
-  let b = $state<Evento>(original ? JSON.parse(JSON.stringify(original)) : nuevoContratoVacio(inicial.fecha || fechaLocalISO()));
-  let puntos = $state<Punto[]>(extraerPuntosDeTexto(b.detalles || ""));
-  let anticipo = $state(original ? "" : String(Math.round(num(b.total) * 0.5) || ""));
+  const inicioB: Evento = original ? JSON.parse(JSON.stringify(original)) : nuevoContratoVacio(inicial.fecha || fechaLocalISO());
+  let b = $state<Evento>(inicioB);
+  let puntos = $state<Punto[]>(extraerPuntosDeTexto(inicioB.detalles || ""));
+  // El anticipo empieza en 0: solo se anota si de verdad te lo dieron. Al editar se puede cambiar o quitar
+  // (es el primer pago, si se llama «anticipo»); los demás pagos no se tocan aquí.
+  const previoAnticipo = original ? anticipoDe(original) : { tiene: false, monto: 0, otros: 0 };
+  const otrosPagos = previoAnticipo.otros;
+  let anticipo = $state(previoAnticipo.tiene ? String(previoAnticipo.monto) : "");
   let intento = $state(false);
   let errorEquipo = $state("");
   let vistaPrevia = $state(false);
@@ -42,6 +47,88 @@
   const horasBloques = $derived(horasEnBloques(b.bloques));
   const faltan = $derived({ cliente: !b.cliente.trim(), fecha: !b.fecha });
 
+  const maxAnticipo = $derived(Math.max(0, redondear(num(b.total) - otrosPagos)));
+  const mitad = $derived(Math.min(Math.round(num(b.total) / 2), maxAnticipo));
+  const errorAnticipo = $derived(
+    num(b.total) > 0 && num(anticipo) > maxAnticipo
+      ? otrosPagos > 0
+        ? `Con los otros pagos (${dinero(otrosPagos)}) el anticipo puede ser de hasta ${dinero(maxAnticipo)}.`
+        : "El anticipo no puede ser mayor que el total."
+      : "",
+  );
+  const quedaPorCobrar = $derived(Math.max(0, redondear(num(b.total) - num(anticipo) - otrosPagos)));
+
+  /** El contrato como quedaría al guardarlo, con el anticipo que está escrito. */
+  function conAnticipo(base: Evento): Evento {
+    const ev: Evento = JSON.parse(JSON.stringify(base));
+    fijarAnticipo(ev, anticipo, ev.fechaCotizacion || fechaLocalISO());
+    return ev;
+  }
+
+  // ---------- Que no se pierda ni se guarde sin querer ----------
+  const idBorrador = original?.id || "nuevo";
+  const foto = () => JSON.stringify({ b: { ...$state.snapshot(b), detalles: "" }, puntos: $state.snapshot(puntos), anticipo: String(anticipo ?? "") });
+  const base = foto();
+  let guardado = false;
+  let escribiBorrador = false;
+  const protector: Protector = {
+    sucio: () => !guardado && foto() !== base,
+    hash: location.hash,
+    titulo: esNuevo ? "¿Salir sin guardar el contrato?" : "¿Salir sin guardar los cambios?",
+    texto: esNuevo
+      ? "Este contrato todavía no está guardado. Si sales ahora no se guarda nada, ni el anticipo."
+      : "Los cambios que le hiciste a este contrato todavía no están guardados.",
+    guardar: () => void guardar(),
+    alSalir: () => borrarBorrador(idBorrador),
+  };
+  onMount(() => {
+    nav.protector = protector;
+  });
+  onDestroy(() => soltarProteccion(protector));
+
+  // Si la app se cierra sin querer, lo escrito queda como borrador en este dispositivo
+  const borradorGuardado = untrack(() => leerBorrador(idBorrador));
+  let ofrecerBorrador = $state(
+    borradorGuardado !== null &&
+      JSON.stringify({ b: { ...borradorGuardado.b, detalles: "" }, puntos: borradorGuardado.puntos, anticipo: borradorGuardado.anticipo }) !== base,
+  );
+  $effect(() => {
+    const f = foto();
+    if (guardado) return;
+    if (f === base) {
+      if (escribiBorrador) borrarBorrador(idBorrador);
+      return;
+    }
+    // Si empiezas a escribir otro contrato sin recuperar el borrador, el nuevo toma su lugar
+    untrack(() => {
+      if (ofrecerBorrador) ofrecerBorrador = false;
+    });
+    escribiBorrador = true;
+    guardarBorrador({ id: idBorrador, b: $state.snapshot(b) as Evento, puntos: $state.snapshot(puntos) as Punto[], anticipo: String(anticipo ?? ""), cuando: Date.now() });
+  });
+  function recuperarBorrador() {
+    if (!borradorGuardado) return;
+    b = borradorGuardado.b;
+    puntos = borradorGuardado.puntos;
+    anticipo = borradorGuardado.anticipo;
+    ofrecerBorrador = false;
+  }
+  function descartarBorrador() {
+    borrarBorrador(idBorrador);
+    ofrecerBorrador = false;
+  }
+  function cuandoBorrador(ms: number): string {
+    const d = new Date(ms);
+    return d.toLocaleDateString("es-MX", { day: "numeric", month: "long" }) + ", " + d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+  }
+  /** Ya quedó guardado: deja de preguntar y borra el borrador. */
+  function listo(ev: Evento) {
+    guardado = true;
+    borrarBorrador(idBorrador);
+    soltarProteccion(protector);
+    return ev;
+  }
+
   function elegirPaquete() {
     const p = almacen.estado.paquetes.find((x) => x.id === b.paqueteId);
     if (!p) return;
@@ -50,10 +137,7 @@
     puntos = extraerPuntosSoloConEtiqueta(p.descripcion || "").puntos;
     b.inversionPaquete = inversionDePaquete(p, almacen.estado.config);
     b.inversionManualCero = false;
-    if (num(p.precio) > 0) {
-      b.total = num(p.precio);
-      if (esNuevo) anticipo = String(Math.round(num(p.precio) * 0.5));
-    }
+    if (num(p.precio) > 0) b.total = num(p.precio);
   }
 
   function agregarBloque() {
@@ -73,13 +157,13 @@
       return null;
     }
     errorEquipo = "";
-    const ev: Evento = JSON.parse(JSON.stringify(b));
-    ev.cliente = ev.cliente.trim();
-    if (esNuevo) {
-      const a = num(anticipo);
-      ev.abonos = a > 0 ? [{ id: nuevoId("ab"), fecha: ev.fechaCotizacion || fechaLocalISO(), monto: a, nota: "1er Anticipo (Al firmar contrato)" }] : [];
+    if (errorAnticipo) {
+      document.getElementById("ed-ant")?.focus();
+      return null;
     }
-    return guardarContrato(ev, { impreso });
+    const ev = conAnticipo(b);
+    ev.cliente = ev.cliente.trim();
+    return listo(guardarContrato(ev, { impreso }));
   }
 
   // Calendario compartido: un colaborador no registra eventos el día que el administrador ya tiene uno
@@ -132,17 +216,24 @@
     if (ev) ir(`/contratos/${ev.id}`, undefined, true);
   }
 
-  const previo = $derived.by((): Evento => {
-    const ev: Evento = JSON.parse(JSON.stringify(b));
-    if (esNuevo && num(anticipo) > 0) ev.abonos = [{ fecha: ev.fechaCotizacion || "", monto: num(anticipo), nota: "1er Anticipo (Al firmar contrato)" }];
-    return ev;
-  });
+  const previo = $derived.by((): Evento => conAnticipo(b));
 </script>
 
 <a class="volver btn btn-texto" href={original ? `#/contratos/${original.id}` : "#/contratos"}><IcoAtras aria-hidden="true" />{original ? original.cliente : "Contratos"}</a>
 <h1>{esNuevo ? "Nuevo contrato" : `Editar contrato de ${original?.cliente}`}</h1>
 
-<form class="formulario" onsubmit={(e) => { e.preventDefault(); guardar(); }} novalidate>
+{#if ofrecerBorrador && borradorGuardado}
+  <div class="borrador" role="status">
+    <p><strong>Tienes {esNuevo ? "un contrato sin guardar" : "cambios sin guardar"}{borradorGuardado.b.cliente?.trim() ? ` de ${borradorGuardado.b.cliente.trim()}` : ""}</strong> ({cuandoBorrador(borradorGuardado.cuando)}).</p>
+    <div class="acciones">
+      <button type="button" class="btn btn-primario btn-chico" onclick={recuperarBorrador}>Seguir con ese</button>
+      <button type="button" class="btn btn-texto btn-chico" onclick={descartarBorrador}>Descartarlo</button>
+    </div>
+  </div>
+{/if}
+
+<!-- Sin botón de tipo «submit»: la tecla Enter o «Ir» del teclado ya no guarda el contrato sin querer -->
+<form class="formulario" onsubmit={(e) => e.preventDefault()} novalidate>
   <fieldset>
     <legend><span class="insignia chica tono-turquesa" aria-hidden="true"><IcoPersonas /></span>Cliente</legend>
     <div class="rejilla">
@@ -279,14 +370,18 @@
         <input id="ed-inv" class="entrada num" type="number" inputmode="decimal" min="0" step="any" bind:value={b.inversionPaquete} />
         <span class="ayuda">Lo que te cuesta producirlo. Libres: {dinero(Math.max(0, num(b.total) - num(b.inversionPaquete)))}</span>
       </div>
-      {#if esNuevo}
-        <div class="campo">
-          <label for="ed-ant">Anticipo al firmar ($)</label>
-          <input id="ed-ant" class="entrada num" type="number" inputmode="decimal" min="0" step="any" bind:value={anticipo} />
-          <span class="ayuda">Queda por cobrar {dinero(Math.max(0, num(b.total) - num(anticipo)))}.</span>
-        </div>
-      {:else}
-        <p class="pequeno tenue nota-pagos">Pagado {dinero(num(b.total) - saldoBase(b))}, falta {dinero(saldoBase(b))}. Los pagos se registran en la ficha del contrato.</p>
+      <div class="campo">
+        <label for="ed-ant">Anticipo que te dejó ($)</label>
+        <input id="ed-ant" class="entrada num" type="number" inputmode="decimal" min="0" step="any" placeholder="0" bind:value={anticipo} aria-invalid={Boolean(errorAnticipo)} aria-describedby="ed-ant-a" />
+        <span id="ed-ant-a" class={errorAnticipo ? "error-campo" : "ayuda"}>
+          {errorAnticipo || (num(anticipo) > 0 ? `Queda por cobrar ${dinero(quedaPorCobrar)}.` : "Déjalo en 0 si todavía no te pagó nada.")}
+        </span>
+        {#if num(anticipo) <= 0 && mitad > 0}
+          <button type="button" class="btn btn-texto btn-chico poner-mitad" onclick={() => (anticipo = String(mitad))}>Dejó la mitad: {dinero(mitad)}</button>
+        {/if}
+      </div>
+      {#if !esNuevo && otrosPagos > 0}
+        <p class="pequeno tenue nota-pagos">Además tiene otros pagos por {dinero(otrosPagos)}. Esos se ven y se cambian en la ficha del contrato.</p>
       {/if}
     </div>
   </fieldset>
@@ -304,7 +399,7 @@
     <button type="button" class="btn btn-texto" onclick={() => regresar("/contratos")}>Cancelar</button>
     <button type="button" class="btn btn-secundario" onclick={() => (vistaPrevia = true)}><IcoVer aria-hidden="true" />Vista previa</button>
     <button type="button" class="btn btn-secundario" onclick={guardarEImprimir} disabled={revisando}>Guardar e imprimir</button>
-    <button type="submit" class="btn btn-primario" disabled={revisando} aria-busy={revisando}>{revisando ? "Revisando fecha…" : "Guardar"}</button>
+    <button type="button" class="btn btn-primario" onclick={guardar} disabled={revisando} aria-busy={revisando}>{revisando ? "Revisando fecha…" : "Guardar"}</button>
   </div>
 </form>
 
@@ -340,6 +435,10 @@
   .ayuda.aviso { color: var(--color-warn); }
   .equipo { display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
   .nota-pagos { align-self: center; }
+  .poner-mitad { justify-self: start; margin-top: calc(-1 * var(--space-2xs)); }
+  .borrador { display: grid; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); margin-bottom: var(--space-md); border-radius: var(--radius-card); background: var(--color-warn-weak); border: 1px solid color-mix(in oklab, var(--color-warn) 35%, transparent); }
+  .borrador p { margin: 0; }
+  .borrador .acciones { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
   .barra { position: sticky; bottom: 0; z-index: var(--z-raised); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs); padding: var(--space-sm) 0; background: var(--color-paper); border-top: 1px solid var(--color-line); }
   .previa { overflow: auto; background: var(--color-paper-3); padding: var(--space-md); border-radius: var(--radius-control); }
   .hoja-escalada { width: 199.9mm; padding: 8mm; background: var(--print-paper); zoom: 0.62; margin: 0 auto; }

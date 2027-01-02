@@ -35,4 +35,6 @@ mkdir -p salida
 DESTINO="salida/Montenegro-${VERSION_WEB}-${FECHA}.apk"
 cp android/app/build/outputs/apk/release/app-release.apk "$DESTINO"
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$DESTINO"
+# Datos para publicar la actualización (scripts/publicar-actualizacion.mjs)
+printf '{"apk":"%s","version":"%s","versionCode":%s,"fecha":"%s"}\n' "$DESTINO" "$VERSION_WEB" "$VERSION_CODE" "$FECHA" > salida/ultima.json
 echo "APK lista: app/$DESTINO  (versionCode $VERSION_CODE, versión $VERSION_NAME)"

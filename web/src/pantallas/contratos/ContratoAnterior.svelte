@@ -19,6 +19,15 @@
 
   let f = $state(vacio());
   let intento = $state(false);
+  let inicial = "";
+  /** Pregunta «¿cerrar sin guardar?» dentro de la misma ventana */
+  let preguntar = $state(false);
+  const sucio = () => JSON.stringify(f) !== inicial;
+  function puedeCerrar(): boolean {
+    if (!sucio() || preguntar) return true;
+    preguntar = true;
+    return false;
+  }
 
   function vacio() {
     return { cliente: "", fecha: fechaLocalISO(), lugar: "", telefono: "", mapsUrl: "", paquete: "", detalles: "", total: "", inversion: "", anticipo: "" };
@@ -28,7 +37,9 @@
     if (!abierto) return;
     untrack(() => {
       f = { ...vacio(), ...(fecha ? { fecha } : {}) };
+      inicial = JSON.stringify(f);
       intento = false;
+      preguntar = false;
     });
   });
 
@@ -65,7 +76,16 @@
   }
 </script>
 
-<Dialogo {abierto} titulo="Registrar contrato anterior" {alCerrar} ancho>
+<Dialogo {abierto} titulo="Registrar contrato anterior" {alCerrar} {puedeCerrar} ancho>
+  {#if preguntar}
+    <div class="preguntar" role="alert">
+      <p><strong>¿Cerrar sin guardar?</strong> Lo que escribiste de este contrato se va a perder.</p>
+      <div class="acciones">
+        <button type="button" class="btn btn-primario btn-chico" onclick={() => (preguntar = false)}>Seguir aquí</button>
+        <button type="button" class="btn btn-peligro btn-chico" onclick={alCerrar}>Cerrar sin guardar</button>
+      </div>
+    </div>
+  {/if}
   <p class="tenue pequeno">Para contratos que ya hiciste en papel o eventos que solo quieres apartar: quedan en la agenda y en cobros, sin imprimir uno nuevo.</p>
   <div class="rejilla">
     <div class="campo">
@@ -110,7 +130,7 @@
     </div>
     <div class="campo">
       <label for="ant-ant">Ya pagó ($)</label>
-      <input id="ant-ant" class="entrada num" type="number" inputmode="decimal" min="0" step="any" bind:value={f.anticipo} />
+      <input id="ant-ant" placeholder="0" class="entrada num" type="number" inputmode="decimal" min="0" step="any" bind:value={f.anticipo} />
     </div>
     <div class="campo">
       <label for="ant-inv">Inversión ($)</label>
@@ -120,9 +140,15 @@
   {#if num(f.total) > 0}<p class="pequeno">Queda por cobrar <strong class="num">{dinero(resta)}</strong>.</p>{/if}
 
   {#snippet pie()}
-    <button type="button" class="btn btn-secundario" onclick={alCerrar}>Cancelar</button>
+    <button type="button" class="btn btn-secundario" onclick={() => puedeCerrar() && alCerrar()}>Cancelar</button>
     <button type="button" class="btn btn-primario" onclick={guardar} disabled={revisando} aria-busy={revisando}>{revisando ? "Revisando fecha…" : "Guardar en la agenda"}</button>
   {/snippet}
 </Dialogo>
 
 <FechaOcupada abierto={bloqueo !== null} fecha={f.fecha} estado={bloqueo ?? "ocupado"} motivo={[f.cliente.trim(), f.paquete.trim()].filter(Boolean).join(" · ")} alContinuar={registrar} alCerrar={() => (bloqueo = null)} />
+
+<style>
+  .preguntar { display: grid; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); margin-bottom: var(--space-sm); border-radius: var(--radius-control); background: var(--color-warn-weak); }
+  .preguntar p { margin: 0; }
+  .preguntar .acciones { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+</style>

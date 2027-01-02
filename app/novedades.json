@@ -1,0 +1,8 @@
+{
+  "2.7.0": [
+    "El anticipo de un contrato nuevo empieza en $0: solo lo anotas si te lo dieron.",
+    "Ya no se guarda un contrato sin querer: si sales sin guardar te pregunta, y si la app se cierra lo recuperas.",
+    "Al editar un contrato puedes cambiar o quitar el anticipo.",
+    "La app se actualiza desde aquí mismo, sin desinstalar."
+  ]
+}
